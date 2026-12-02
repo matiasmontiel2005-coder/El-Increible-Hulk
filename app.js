@@ -148,7 +148,7 @@ const estMin = r => Math.max(5, Math.round((r?.items || []).reduce((a, it) => a 
 /* ---------- Estado ---------- */
 const emptyState = () => ({
   v: 1, owner: null, updated: 0,
-  exercises: [], routine: {}, sessions: [], runs: [], matches: [], walks: [], body: [], goals: [], profile: { name: '', share: true },
+  exercises: [], routine: {}, sessions: [], runs: [], matches: [], walks: [], body: [], goals: [], food: [], nutri: null, profile: { name: '', share: true },
   active: null, settings: { rest: 90 }
 });
 let state = emptyState();
@@ -244,6 +244,7 @@ function sanitizeState(raw) {
     else { o.perWeek = Math.round(SAN.num(g.perWeek, 1, 7, 0)); if (!o.perWeek) return null; o.target = o.perWeek; }
     return o;
   }).filter(Boolean);
+  d.food = Food.sanFood(raw.food); d.nutri = Food.sanNutri(raw.nutri);
   d.active = raw.active ? sanSession(raw.active) : null;
   d.settings = { rest: Math.round(SAN.num(raw.settings?.rest, 10, 600, 90)), lastBackup: SAN.num(raw.settings?.lastBackup, 0, 4e12, 0) };
   if (raw.settings?.onboarded === true) d.settings.onboarded = true;
@@ -548,6 +549,7 @@ V.foro = () => {
   <div class="week">${week}</div>
   <section class="hoy ${hoy.rest ? 'rest' : ''}"><img class="hoy-img" src="img/${hoy.rest ? 'torso2' : 'torso'}.webp" alt="" width="720" height="720">
     <div class="hoy-in"><span class="pill">${hoy.k}</span><h2 class="hoy-t">${esc(hoy.t)}</h2><p>${hoy.m}</p>${hoy.b}</div></section>
+  ${homeFoodCard()}
   <h2>Tu rango</h2>
   <div class="card gold hero photo"><img class="hero-img" src="img/augusto.webp" alt="" width="720" height="960">
     <div class="lvls">
@@ -901,6 +903,119 @@ V.ajustes = () => `
   <p class="muted small center">Imperium Gladiador · v1</p>`;
 
 /* --- Privacidad y términos --- */
+/* --- Comida: foto del plato, registro del día y meta diaria --- */
+const kgNow = () => latestBody('peso')?.value ?? null;
+function foodGoal() {
+  const n = state.nutri, kg = kgNow(); if (!n || kg == null) return null;
+  const base = Food.target(n, kg); if (!base) return null;
+  const ad = Food.adapt(state.food, state.body.filter(b => b.type === 'peso'), base.tdee, today());
+  return ad.adjusted ? { ...Food.fromTdee(n, kg, ad.tdee, base.bmr), ad } : { ...base, ad };
+}
+const dayFood = d => state.food.filter(e => e.date === d).sort((a, b) => a.t - b.t);
+const sumF = arr => arr.reduce((a, e) => ({ kcal: a.kcal + e.kcal, p: a.p + e.p, c: a.c + e.c, f: a.f + e.f }), { kcal: 0, p: 0, c: 0, f: 0 });
+const kc = n => Math.round(n).toLocaleString('es-AR');
+function kcalRing(eaten, goal) {
+  const pct = goal ? clamp(eaten / goal, 0, 1) : 0, over = goal && eaten > goal;
+  return `<div class="kring ${over ? 'over' : ''}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="p" cx="60" cy="60" r="52" pathLength="100" style="stroke-dashoffset:${100 - pct * 100}"/></svg>
+    <div class="kring-in">${goal ? `<b>${kc(Math.abs(goal - eaten))}</b><span>${over ? 'kcal de más' : 'kcal te quedan'}</span>` : `<b>${kc(eaten)}</b><span>kcal</span>`}</div></div>`;
+}
+const macroBar = (lab, v, goal, cls) => `<div class="mac ${cls}"><div class="row between"><span>${lab}</span><span><b>${fmtN(v, 0)}</b>${goal ? ` / ${goal} g` : ' g'}</span></div><div class="bar"><i style="width:${goal ? Math.round(clamp(v / goal) * 100) : 0}%"></i></div></div>`;
+function homeFoodCard() {
+  const tot = sumF(dayFood(today())), g = foodGoal();
+  return `<a class="card food-home" href="#/comida"><div class="row between"><h3>Comida de hoy</h3><span class="tag gold">${g ? kc(tot.kcal) + ' / ' + kc(g.kcal) + ' kcal' : tot.kcal ? kc(tot.kcal) + ' kcal' : 'Empezar'}</span></div>
+    ${g ? `<div class="bar" style="margin-top:12px"><i style="width:${Math.round(clamp(tot.kcal / g.kcal) * 100)}%"></i></div><div class="muted small" style="margin-top:8px">${tot.kcal > g.kcal ? `Te pasaste ${kc(tot.kcal - g.kcal)} kcal` : `Te quedan ${kc(g.kcal - tot.kcal)} kcal · proteína ${fmtN(tot.p, 0)} de ${g.p} g`}</div>`
+      : '<div class="muted small" style="margin-top:6px">Sacale una foto al plato y calculá tu meta diaria de calorías.</div>'}</a>`;
+}
+V.comida = () => {
+  const d = ui.foodDate || today(), list = dayFood(d), tot = sumF(list), g = foodGoal();
+  const lbl = d === today() ? 'Hoy' : d === addDays(today(), -1) ? 'Ayer' : fmtD(d);
+  const week = [...Array(7)].map((_, k) => sumF(dayFood(addDays(today(), -k - 1))).kcal).filter(k => k >= 500);
+  const avg = week.length ? week.reduce((a, b) => a + b, 0) / week.length : null;
+  const setup = !g ? `<div class="card gold"><h3>Calculá tu meta diaria</h3><p class="muted small" style="margin:6px 0 12px">Con tu sexo, edad, altura, peso, actividad y objetivo calculamos cuántas calorías y cuánta proteína te conviene comer por día.</p><button class="btn-primary btn-block" data-act="nutri-open">Calcular mi meta</button></div>` : '';
+  return `${ph('Lo que comés,', 'Comida', g ? '<button class="btn-sm" data-act="nutri-open">Tu meta</button>' : '')}
+  <div class="daynav"><button class="icon-btn" data-act="food-day" data-n="-1" aria-label="Día anterior">‹</button><b>${lbl}</b><button class="icon-btn" data-act="food-day" data-n="1" aria-label="Día siguiente" ${d >= today() ? 'disabled' : ''}>›</button></div>
+  ${setup}
+  <div class="card food-sum">${kcalRing(tot.kcal, g?.kcal)}
+    <div class="grow"><div class="food-tot"><b>${kc(tot.kcal)}</b> ${g ? `de ${kc(g.kcal)} kcal` : 'kcal comidas'}</div>
+    ${macroBar('Proteína', tot.p, g?.p, 'm-p')}${macroBar('Carbohidratos', tot.c, g?.c, 'm-c')}${macroBar('Grasas', tot.f, g?.f, 'm-f')}</div></div>
+  <div class="food-acts"><button class="btn-primary btn-block" data-act="food-photo">Foto del plato</button>
+    <div class="row"><button class="grow" data-act="food-search">Buscar alimento</button><button class="grow" data-act="food-manual">Cargar a mano</button></div>
+    <input type="file" id="foodcam" data-in="foodcam" accept="image/*" capture="environment" hidden></div>
+  <h2>${lbl === 'Hoy' ? 'Lo de hoy' : lbl}</h2>
+  ${list.length ? `<div class="card">${list.map(e => `<div class="list-item food-it"><div class="grow"><b>${esc(e.name)}</b><div class="muted small">${e.g ? e.g + ' g · ' : ''}P ${fmtN(e.p, 0)} · C ${fmtN(e.c, 0)} · G ${fmtN(e.f, 0)}${e.src === 'foto' ? ' · por foto' : ''}</div></div>
+    <span class="food-k">${kc(e.kcal)}<small>kcal</small></span><button class="btn-sm icon-btn btn-danger" data-act="food-del" data-id="${e.id}" aria-label="Borrar ${esc(e.name)}">✕</button></div>`).join('')}</div>`
+    : `<div class="card empty"><b>Nada cargado ${lbl === 'Hoy' ? 'hoy' : 'ese día'}</b>Sacale una foto a tu plato o buscá un alimento.</div>`}
+  ${g ? `<h2>Tu semana</h2><div class="card statgrid g2">
+    <div class="stat"><b>${avg ? kc(avg) : '–'}</b><span>Promedio diario (7 días)</span></div>
+    <div class="stat"><b>${kc(g.tdee)}</b><span>Gasto diario estimado</span></div></div>
+    <p class="muted small food-note">${g.ad.adjusted ? `Meta ajustada con tus datos de las últimas semanas: comiste en promedio y tu peso cambió ${fmtN(g.ad.slopeWeek, 2)} kg por semana, así que tu gasto real ronda las ${kc(g.ad.obs)} kcal.` : `La meta sale de una fórmula (Mifflin-St Jeor). Cuando tengas 14 días cargados y 3 pesajes en 10 días o más, se ajusta sola con tus datos reales (llevás ${g.ad.days} días y ${g.ad.weighs} pesajes).`}</p>` : ''}`;
+};
+function nutriSheet() {
+  const n = state.nutri || {}, kg = kgNow();
+  const ch = (k, opts, cur) => `<div class="chips wrap">${Object.entries(opts).map(([v, t]) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="nutri-pick" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+  ui.nd = ui.nd || { sex: n.sex || '', act: n.act || '', goal: n.goal || (state.profile.goal === 'peso' ? 'bajar' : state.profile.goal === 'musculo' ? 'ganar' : '') };
+  return `${ph('Calculá', 'Tu meta')}<p class="sub">Calculamos tu gasto con la fórmula de Mifflin-St Jeor y le sumamos o restamos según tu objetivo.</p>
+  <label>Sexo</label>${ch('sex', { m: 'Hombre', f: 'Mujer' }, ui.nd.sex)}
+  <div class="grid3"><div><label for="n_age">Edad</label><input id="n_age" type="number" inputmode="numeric" min="14" max="99" value="${n.age ?? ''}"></div>
+  <div><label for="n_cm">Altura (cm)</label><input id="n_cm" type="number" inputmode="numeric" min="120" max="230" value="${n.cm ?? ''}"></div>
+  <div><label for="n_kg">Peso (kg)</label><input id="n_kg" type="text" inputmode="decimal" autocomplete="off" value="${kg != null ? dv(kg) : ''}"></div></div>
+  <label>¿Cuánto te movés en el día?</label>${ch('act', { baja: 'Poco', media: 'Medio', alta: 'Mucho' }, ui.nd.act)}<p class="hint">${ui.nd.act ? Food.ACT_TXT[ui.nd.act] : 'Contá tu trabajo y tus entrenos.'}</p>
+  <label>Objetivo</label>${ch('goal', Food.GOAL_TXT, ui.nd.goal)}<p class="hint">${{ bajar: 'Bajás 0,5 % de tu peso por semana, sin perder músculo.', mantener: 'Comés lo que gastás.', ganar: 'Subís 0,25 % de tu peso por semana: crecer sin sumar mucha grasa.' }[ui.nd.goal] || ''}</p>
+  <div class="err" id="n_err" role="status"></div>
+  <button class="btn-primary btn-block" data-act="nutri-save">Guardar meta</button>
+  <p class="muted small" style="margin-top:12px">Es una estimación, no una indicación médica. Si tenés una condición de salud, consultá a un profesional.</p>`;
+}
+const noCloud = () => openModal(`<h2 style="margin-top:0">Foto del plato</h2><p class="sub">Para analizar fotos hace falta usar la app con tu cuenta: la foto se procesa en el servidor, donde está guardada la clave de la IA. Mientras tanto podés buscar el alimento o cargarlo a mano.</p><button class="btn-primary btn-block" data-act="food-search">Buscar alimento</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="modal-close">Cerrar</button>`);
+async function scanPhoto(file) {
+  if (!sb || !user) return noCloud();
+  if (!/^image\//.test(file.type || 'image/')) return toast('Elegí una foto');
+  openModal(`<div class="scan-load"><div class="spin" aria-hidden="true"></div><h2>Analizando tu plato…</h2><p class="muted small">Identificamos cada alimento y estimamos su porción. Tarda unos segundos.</p></div>`);
+  try {
+    const image = await Food.shrink(file);
+    const { data, error } = await sb.functions.invoke('calorias', { body: { image, mime: 'image/jpeg' } });
+    if (error) throw error;
+    const items = Array.isArray(data?.items) ? data.items : [];
+    if (!data?.is_food || !items.length) return openModal(`<h2 style="margin-top:0">No encontramos comida</h2><p class="sub">${esc(data?.notes || 'Probá con otra foto, desde arriba y con buena luz.')}</p><button class="btn-primary btn-block" data-act="food-photo">Sacar otra foto</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="modal-close">Cerrar</button>`);
+    ui.scan = { notes: SAN.str(data.notes, 300), items: items.slice(0, 12).map(it => {
+      const g = SAN.num(it.grams, 0, 3000, 0), o = { name: SAN.str(it.name, 60) || 'Alimento', conf: ['alta', 'media', 'baja'].includes(it.confidence) ? it.confidence : 'media',
+        kcal0: SAN.num(it.kcal, 0, 5000, 0), p0: SAN.num(it.protein_g, 0, 500, 0), c0: SAN.num(it.carbs_g, 0, 1000, 0), f0: SAN.num(it.fat_g, 0, 500, 0), g0: g };
+      return Food.scale(o, g);
+    }) };
+    openModal(scanSheet());
+  } catch (e) {
+    const st = e?.context?.status; dbg('scan', e);
+    openModal(`<h2 style="margin-top:0">No pudimos analizar la foto</h2><p class="sub">${st === 404 ? 'La función de fotos todavía no está instalada en Supabase (ver docs/COMIDA.md).' : st === 429 ? 'Llegaste al límite de fotos de hoy. Mañana se renueva.' : st === 413 ? 'La foto es demasiado grande.' : 'Revisá tu conexión e intentá de nuevo.'}</p><button class="btn-primary btn-block" data-act="food-search">Buscar alimento</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="modal-close">Cerrar</button>`);
+  }
+}
+function scanSheet() {
+  const sc = ui.scan, tot = sumF(sc.items);
+  return `${ph('Revisá las porciones', 'Tu plato')}<p class="sub">Ajustá los gramos si hace falta: es lo que más mejora la precisión.</p>
+  <div class="card">${sc.items.map((it, i) => `<div class="list-item scan-it"><div class="grow"><b>${esc(it.name)}</b><div class="muted small"><span class="conf c-${it.conf}">${{ alta: 'Seguro', media: 'Aproximado', baja: 'Dudoso' }[it.conf]}</span> · <span id="sk${i}">${kc(it.kcal)} kcal · P ${fmtN(it.p, 0)} g</span></div></div>
+    <input class="scan-g" type="number" inputmode="numeric" min="0" max="3000" data-in="scang" data-i="${i}" value="${Math.round(it.g)}" aria-label="Gramos de ${esc(it.name)}"><span class="muted small">g</span>
+    <button class="btn-sm icon-btn btn-danger" data-act="scan-del" data-i="${i}" aria-label="Quitar ${esc(it.name)}">✕</button></div>`).join('')}</div>
+  ${sc.notes ? `<p class="hint">${esc(sc.notes)}</p>` : ''}
+  <div class="scan-tot"><span>Total</span><b id="scantot">${kc(tot.kcal)} kcal</b></div>
+  <button class="btn-primary btn-block" data-act="scan-save" ${sc.items.length ? '' : 'disabled'}>Guardar</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="modal-close">Cancelar</button>`;
+}
+function paintScan() {
+  const sc = ui.scan; if (!sc) return;
+  sc.items.forEach((it, i) => { const el = document.getElementById('sk' + i); if (el) el.textContent = `${kc(it.kcal)} kcal · P ${fmtN(it.p, 0)} g`; });
+  const t = document.getElementById('scantot'); if (t) t.textContent = kc(sumF(sc.items).kcal) + ' kcal';
+}
+const foodDate = () => ui.foodDate || today();
+function addFood(e) { state.food.push({ id: uid(), date: foodDate(), t: Date.now(), ...e }); save(); }
+function renderFoodList() {
+  const box = document.getElementById('foodlist'); if (!box) return;
+  const q = (ui.foodQ || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const hits = Food.FOODS.map((f, i) => ({ f, i })).filter(({ f }) => f.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)).slice(0, 40);
+  box.innerHTML = hits.length ? hits.map(({ f, i }) => `<button class="list-item food-opt" data-act="food-pick" data-i="${i}"><span class="grow">${esc(f.name)}</span><span class="muted small">${f.kcal} kcal / 100 g</span></button>`).join('')
+    : '<p class="muted small center">No está en la lista. Cargalo a mano.</p>';
+}
+function paintPick() {
+  const f = Food.FOODS[ui.fpick], g = num(val('pk_g')) || 0, el = document.getElementById('pk_k');
+  if (f && el) el.textContent = `${kc(f.kcal * g / 100)} kcal · P ${fmtN(f.p * g / 100, 0)} g · C ${fmtN(f.c * g / 100, 0)} g · G ${fmtN(f.f * g / 100, 0)} g`;
+}
+
 V.legal = () => {
   const who = SAN.str(CFG.LEGAL_NAME || '', 80) || 'el responsable de esta instalación de Imperium Gladiador';
   const mail = /^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(CFG.CONTACT_EMAIL || '') ? CFG.CONTACT_EMAIL : '';
@@ -910,12 +1025,15 @@ V.legal = () => {
   <h2>Qué datos guardamos</h2>
   <ul><li><b>Cuenta:</b> tu email y tu contraseña (la contraseña se guarda cifrada por el proveedor de autenticación; nadie puede leerla).</li>
   <li><b>Entrenamiento:</b> rutinas, series, carreras, caminatas, partidos, campañas y, si las cargás, tu peso corporal y medidas.</li>
+  <li><b>Comida:</b> lo que cargás que comiste (nombre, gramos, calorías y macros) y los datos de tu meta (sexo, edad, altura, actividad y objetivo).</li>
   <li><b>Perfil de la Arena:</b> tu nombre de gladiador, tu objetivo y el código de grupo si entrás a uno.</li></ul>
   <p>No usamos cookies de seguimiento, publicidad ni herramientas de analítica. La app no pide tu ubicación ni tus contactos.</p>
   <h2>Dónde se guardan</h2>
   <p>Primero en tu dispositivo. Si usás una cuenta, también en una base de datos de Supabase, donde cada fila está protegida para que solo vos puedas leerla y modificarla. Si usás la app sin cuenta, los datos no salen de tu dispositivo.</p>
   <h2>Qué ven otras personas</h2>
   <p>Si tenés activado “Compartir mi progreso”, quienes estén en tu mismo grupo (o en la Arena abierta, si no estás en un grupo) ven un resumen: tu nombre, rango y gloria, sesiones y kilómetros de los últimos 30 días, récords, constancia, campañas cumplidas, tu carga máxima por ejercicio y tus últimas 10 carreras, caminatas y partidos. <b>Nunca</b> se comparten tu email, tu peso corporal, tus medidas ni tu rutina. Podés dejar de compartir en Ajustes cuando quieras.</p>
+  <h2>Fotos de comida</h2>
+  <p>Si usás “Foto del plato”, la imagen se achica en tu teléfono y se envía, junto con tu sesión, a nuestra función en Supabase, que la manda a Anthropic (el proveedor de la IA Claude) solo para estimar las calorías. La foto no se guarda en ningún lado: solo quedan los números que confirmás. Las comidas y tu meta nunca se muestran en la Arena.</p>
   <h2>Para qué los usamos</h2>
   <p>Solo para que la app funcione: mostrarte tu progreso, sincronizar tus dispositivos y armar la Arena. No vendemos ni cedemos tus datos a terceros.</p>
   <h2>Tus derechos</h2>
@@ -1286,6 +1404,33 @@ const ACTIONS = {
   rdel: el => { const r = ensureDay(ui.routineDay); r.items = r.items.filter(i => i.id !== el.dataset.id); save(); render(true); },
   rup: el => moveItem(el.dataset.id, -1), rdown: el => moveItem(el.dataset.id, 1),
   rcopy: () => openModal(`<h2 style="margin-top:0">Copiar ${DAYS[ui.routineDay]} a…</h2><div class="chips" style="flex-wrap:wrap">${DAYS.map((n, i) => i === ui.routineDay ? '' : `<button class="chip" data-act="rcopy-to" data-day="${i}">${n}</button>`).join('')}</div><p class="muted small">Reemplaza el contenido del día elegido.</p>`),
+  'food-day': el => { const d = addDays(foodDate(), +el.dataset.n); if (d > today()) return; ui.foodDate = d === today() ? null : d; render(true); },
+  'food-photo': () => { closeModal(); if (!sb || !user) return noCloud(); document.getElementById('foodcam')?.click(); },
+  'food-search': () => { ui.foodQ = ''; openModal(`${ph('Tabla de alimentos', 'Buscar')}<input data-in="foodq" placeholder="Ej: arroz, pollo, banana" autocomplete="off" aria-label="Buscar alimento"><div id="foodlist" class="food-list"></div><p class="muted small">Valores cada 100 g, de la base del USDA (FoodData Central).</p><button class="btn-ghost btn-block" data-act="modal-close">Cerrar</button>`); renderFoodList(); },
+  'food-pick': el => { ui.fpick = +el.dataset.i; const f = Food.FOODS[ui.fpick]; openModal(`${ph('¿Cuánto comiste?', esc(f.name))}<label for="pk_g">Gramos</label><input id="pk_g" data-in="pickg" type="number" inputmode="numeric" min="1" max="3000" value="${f.u}"><p class="hint" id="pk_k"></p><button class="btn-primary btn-block" data-act="food-add-tabla">Agregar</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="food-search">Volver</button>`); paintPick(); },
+  'food-add-tabla': () => { const f = Food.FOODS[ui.fpick], g = num(val('pk_g')); if (!f || !(g > 0 && g <= 3000)) return toast('Revisá los gramos'); const k = g / 100;
+    addFood({ name: f.name, g: Math.round(g), kcal: Math.round(f.kcal * k), p: Math.round(f.p * k * 10) / 10, c: Math.round(f.c * k * 10) / 10, f: Math.round(f.f * k * 10) / 10, src: 'tabla' }); closeModal(); toast('Agregado'); render(true); },
+  'food-manual': () => openModal(`${ph('Lo que sepas', 'Cargar a mano')}<label for="fm_n">Qué comiste</label><input id="fm_n" maxlength="60" placeholder="Ej: Tostado de jamón y queso">
+    <div class="grid2"><div><label for="fm_k">Calorías (kcal)</label><input id="fm_k" type="number" inputmode="numeric" min="0" max="5000"></div><div><label for="fm_g">Gramos (opcional)</label><input id="fm_g" type="number" inputmode="numeric" min="0" max="5000"></div></div>
+    <div class="grid3"><div><label for="fm_p">Proteína g</label><input id="fm_p" type="text" inputmode="decimal" autocomplete="off"></div><div><label for="fm_c">Carbos g</label><input id="fm_c" type="text" inputmode="decimal" autocomplete="off"></div><div><label for="fm_f">Grasas g</label><input id="fm_f" type="text" inputmode="decimal" autocomplete="off"></div></div>
+    <button class="btn-primary btn-block" style="margin-top:16px" data-act="food-add-mano">Agregar</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="modal-close">Cancelar</button>`),
+  'food-add-mano': () => { const n = SAN.str(val('fm_n'), 60).trim(), k = num(val('fm_k')); if (!n) return toast('Poné qué comiste'); if (!(k >= 0 && k <= 5000)) return toast('Revisá las calorías');
+    const m = id => { const v = num(val(id)); return v >= 0 && v <= 1000 ? Math.round(v * 10) / 10 : 0; }, g = num(val('fm_g'));
+    addFood({ name: n, kcal: Math.round(k), g: g > 0 && g <= 5000 ? Math.round(g) : null, p: m('fm_p'), c: m('fm_c'), f: m('fm_f'), src: 'mano' }); closeModal(); toast('Agregado'); render(true); },
+  'food-del': el => { state.food = state.food.filter(e => e.id !== el.dataset.id); save(); render(true); },
+  'scan-del': el => { ui.scan.items.splice(+el.dataset.i, 1); openModal(scanSheet()); },
+  'scan-save': () => { const its = (ui.scan?.items || []).filter(it => it.g > 0 && it.kcal >= 0); if (!its.length) return;
+    its.forEach(it => addFood({ name: it.name, g: Math.round(it.g), kcal: Math.round(it.kcal), p: it.p, c: it.c, f: it.f, src: 'foto' })); ui.scan = null; closeModal(); toast(`Guardado: ${kc(sumF(its).kcal)} kcal`); render(true); },
+  'nutri-open': () => { ui.nd = null; openModal(nutriSheet()); },
+  'nutri-pick': el => { ui.nd[el.dataset.k] = el.dataset.v; const keep = { age: val('n_age'), cm: val('n_cm'), kg: val('n_kg') }; openModal(nutriSheet()); for (const [k, v] of Object.entries(keep)) { const i = document.getElementById('n_' + k); if (i) i.value = v ?? ''; } },
+  'nutri-save': () => {
+    const n = Food.sanNutri({ ...ui.nd, age: num(val('n_age')), cm: num(val('n_cm')) }), kg = num(val('n_kg')), err = $('#n_err', $('#modal'));
+    if (!ui.nd.sex || !ui.nd.act || !ui.nd.goal) return err.textContent = 'Elegí sexo, actividad y objetivo.';
+    if (!n) return err.textContent = 'Revisá edad (14 a 99) y altura (120 a 230 cm).';
+    if (!(kg >= 30 && kg <= 300)) return err.textContent = 'Revisá tu peso (30 a 300 kg).';
+    if (kgNow() !== kg) { state.body = state.body.filter(b => !(b.type === 'peso' && b.date === today())); state.body.push({ id: uid(), date: today(), type: 'peso', value: kg }); }
+    state.nutri = n; ui.nd = null; save(); closeModal(); const g = foodGoal(); toast(`Tu meta: ${kc(g.kcal)} kcal y ${g.p} g de proteína por día`, 4200); render(true);
+  },
   'ob-next': () => { const o = ui.ob; if (o.step === 0) o.name = SAN.str(val('ob_n') || '', 24).trim(); if (o.step === 1 && !o.goal) return; o.step++; obOpen(); },
   'ob-back': () => { ui.ob.step = Math.max(0, ui.ob.step - 1); obOpen(); },
   'ob-goal': el => { ui.ob.goal = el.dataset.g; ui.ob.tpl = ''; obOpen(); },
@@ -1504,9 +1649,13 @@ document.addEventListener('input', ev => {
   else if (k === 'pname') { state.profile = { ...state.profile, name: el.value.slice(0, 24) }; save(); }
   else if (k === 'rest') { const v = num(el.value); if (v >= 10 && v <= 600) { state.settings.rest = Math.round(v); save(); } }
   else if (k === 'pickq') { ui.pick.q = el.value; renderPickList(); }
+  else if (k === 'foodq') { ui.foodQ = el.value; renderFoodList(); }
+  else if (k === 'scang') { const i = +el.dataset.i, it = ui.scan?.items?.[i]; if (!it) return; ui.scan.items[i] = Food.scale(it, el.value); paintScan(); }
+  else if (k === 'pickg') { paintPick(); }
 });
 document.addEventListener('change', ev => {
   const el = ev.target, k = el.dataset?.in; if (!k && el.id !== 'impfile') return; // (el selector de archivo no usa data-in)
+  if (k === 'foodcam') { const f = el.files?.[0]; el.value = ''; if (f) scanPhoto(f); return; }
   if (k === 'pshare') { state.profile = { ...state.profile, share: el.checked }; save(); toast(el.checked ? 'Tu progreso es visible en la Arena' : 'Tu progreso ya no es visible'); }
   else if (k === 'startday') { ui.startDay = +el.value; render(true); }
   else if (k === 'progex') { ui.exId = el.value; render(true); }

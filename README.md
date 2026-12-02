@@ -9,6 +9,7 @@ App web instalable (PWA) de entrenamiento con estética de imperio romano: rutin
 - **Correr**: cada carrera se registra a mano con tres datos: **kilómetros, duración y ritmo promedio por km**. Gráficos de km por semana y de ritmo. Es igual en Android y iPhone.
 - **Metas**: fuerza, cuerpo, running y constancia, con barra de progreso y estado (en ritmo / atrasada / cumplida).
 - **Arena**: cada persona tiene su propia cuenta y sus datos privados; la Arena muestra un duelo cara a cara (gloria, sesiones, km, récords, constancia, campañas), gráficos semanales, las últimas carreras, caminatas y partidos del rival (kilómetros, duración y ritmo; distancia y ritmo; goles y minutos), cargas máximas en común y una clasificación.
+- **Comida**: foto del plato → alimentos, gramos y calorías estimados por IA (Claude), que podés corregir antes de guardar; tabla de 40 alimentos (USDA) y carga a mano; meta diaria de calorías y proteína con la fórmula de Mifflin-St Jeor, que se **ajusta sola** con tu peso real. Para activar las fotos ver [docs/COMIDA.md](docs/COMIDA.md).
 - **Rangos**: Recluta → Legionario → Optio → Centurión → Tribuno → Legado → Emperador, según tu gloria acumulada.
 - **Nube** (opcional): cuenta y sincronización con Supabase. Sin configurarla, la app funciona 100 % local.
 
