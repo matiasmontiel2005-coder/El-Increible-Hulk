@@ -969,7 +969,8 @@ function addFood(e) { state.food.push({ id: uid(), date: foodDate(), t: Date.now
 function renderFoodList() {
   const box = document.getElementById('foodlist'); if (!box) return;
   const q = (ui.foodQ || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const hits = Food.FOODS.map((f, i) => ({ f, i })).filter(({ f }) => f.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)).slice(0, 40);
+  const hits = Food.FOODS.map((f, i) => ({ f, i })).filter(({ f }) => (!ui.foodCat || f.cat === ui.foodCat) && f.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)).slice(0, 60);
+  document.querySelectorAll('[data-act=food-cat]').forEach(b => b.classList.toggle('on', (b.dataset.c || '') === (ui.foodCat || '')));
   box.innerHTML = hits.length ? hits.map(({ f, i }) => `<button class="list-item food-opt" data-act="food-pick" data-i="${i}"><span class="grow">${esc(f.name)}</span><span class="muted small">${f.kcal} kcal / 100 g</span></button>`).join('')
     : '<p class="muted small center">No está en la lista. Cargalo a mano.</p>';
 }
@@ -1365,7 +1366,8 @@ const ACTIONS = {
   rup: el => moveItem(el.dataset.id, -1), rdown: el => moveItem(el.dataset.id, 1),
   rcopy: () => openModal(`<h2 style="margin-top:0">Copiar ${DAYS[ui.routineDay]} a…</h2><div class="chips" style="flex-wrap:wrap">${DAYS.map((n, i) => i === ui.routineDay ? '' : `<button class="chip" data-act="rcopy-to" data-day="${i}">${n}</button>`).join('')}</div><p class="muted small">Reemplaza el contenido del día elegido.</p>`),
   'food-day': el => { const d = addDays(foodDate(), +el.dataset.n); if (d > today()) return; ui.foodDate = d === today() ? null : d; render(true); },
-  'food-search': () => { ui.foodQ = ''; openModal(`${ph('Tabla de alimentos', 'Buscar')}<input data-in="foodq" placeholder="Ej: arroz, pollo, banana" autocomplete="off" aria-label="Buscar alimento"><div id="foodlist" class="food-list"></div><p class="muted small">Valores cada 100 g, de la base del USDA (FoodData Central).</p><button class="btn-ghost btn-block" data-act="modal-close">Cerrar</button>`); renderFoodList(); },
+  'food-cat': el => { ui.foodCat = el.dataset.c || ''; renderFoodList(); },
+  'food-search': () => { ui.foodQ = ''; ui.foodCat = ''; openModal(`${ph('Tabla de alimentos', 'Buscar')}<input data-in="foodq" placeholder="Ej: arroz, medialuna, banana" autocomplete="off" aria-label="Buscar alimento"><div class="chips" style="margin-top:10px"><button class="chip on" data-act="food-cat" data-c="">Todos</button><button class="chip" data-act="food-cat" data-c="pan">Panificados</button></div><div id="foodlist" class="food-list"></div><p class="muted small">Valores aproximados cada 100 g (base del USDA y etiquetas de productos comunes).</p><button class="btn-ghost btn-block" data-act="modal-close">Cerrar</button>`); renderFoodList(); },
   'food-pick': el => { ui.fpick = +el.dataset.i; const f = Food.FOODS[ui.fpick]; openModal(`${ph('¿Cuánto comiste?', esc(f.name))}<label for="pk_g">Gramos</label><input id="pk_g" data-in="pickg" type="number" inputmode="numeric" min="1" max="3000" value="${f.u}"><p class="hint" id="pk_k"></p><button class="btn-primary btn-block" data-act="food-add-tabla">Agregar</button><button class="btn-ghost btn-block" style="margin-top:8px" data-act="food-search">Volver</button>`); paintPick(); },
   'food-add-tabla': () => { const f = Food.FOODS[ui.fpick], g = num(val('pk_g')); if (!f || !(g > 0 && g <= 3000)) return toast('Revisá los gramos'); const k = g / 100;
     addFood({ name: f.name, g: Math.round(g), kcal: Math.round(f.kcal * k), p: Math.round(f.p * k * 10) / 10, c: Math.round(f.c * k * 10) / 10, f: Math.round(f.f * k * 10) / 10, src: 'tabla' }); closeModal(); toast('Agregado'); render(true); },

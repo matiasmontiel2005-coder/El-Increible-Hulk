@@ -25,8 +25,18 @@
     ['Manteca', 717, 0.9, 0.1, 81, 10], ['Maní', 567, 26, 16, 49, 30],
     ['Almendras', 579, 21, 22, 50, 30], ['Pizza muzzarella (porción)', 266, 11, 33, 10, 120],
     ['Empanada de carne al horno', 280, 11, 28, 14, 90], ['Hamburguesa con pan', 254, 13, 25, 11, 220],
-    ['Proteína en polvo (whey)', 390, 78, 8, 6, 30], ['Gaseosa común', 42, 0, 10.6, 0, 350]
-  ].map(([name, kcal, p, c, f, u]) => ({ name, kcal, p, c, f, u }));
+    ['Proteína en polvo (whey)', 390, 78, 8, 6, 30], ['Gaseosa común', 42, 0, 10.6, 0, 350],
+    // Panificados (cat: 'pan')
+    ['Pan lactal blanco', 266, 7.6, 49, 3.3, 50, 'pan'], ['Pan de hamburguesa', 279, 9.5, 50, 4.3, 55, 'pan'],
+    ['Tostadas de pan', 313, 9, 58, 4, 20, 'pan'], ['Grisines', 412, 12, 68, 9.5, 20, 'pan'],
+    ['Galletitas de agua', 420, 10, 70, 11, 25, 'pan'], ['Galletitas dulces', 450, 6, 70, 16, 30, 'pan'],
+    ['Bizcochitos de grasa', 470, 8, 58, 23, 30, 'pan'], ['Medialuna de manteca', 414, 8, 46, 22, 40, 'pan'],
+    ['Medialuna de grasa', 400, 7.5, 47, 20, 35, 'pan'], ['Factura con membrillo', 380, 6, 55, 15, 50, 'pan'],
+    ['Tortita negra', 420, 6, 60, 17, 60, 'pan'], ['Chipá', 330, 9, 38, 16, 30, 'pan'],
+    ['Prepizza', 270, 8, 52, 3, 100, 'pan'], ['Tortilla de harina (wrap)', 310, 8.5, 52, 7.5, 45, 'pan'],
+    ['Bizcochuelo', 297, 5.4, 61, 2.6, 60, 'pan'], ['Pan dulce', 330, 6, 55, 9, 80, 'pan'],
+    ['Alfajor de maicena', 430, 5, 64, 17, 50, 'pan'], ['Alfajor de chocolate', 440, 5, 63, 19, 50, 'pan']
+  ].map(([name, kcal, p, c, f, u, cat]) => ({ name, kcal, p, c, f, u, cat: cat || (/^Pan (francés|integral)/.test(name) ? 'pan' : '') }));
 
   const ACT = { baja: 1.375, media: 1.55, alta: 1.725 };
   const ACT_TXT = { baja: 'Trabajo sentado, pocos pasos. Ya cuenta 2 o 3 entrenos por semana.', media: 'De pie buena parte del día o 4 a 5 entrenos por semana.', alta: 'Trabajo físico o entrenás casi todos los días, fuerte.' };
