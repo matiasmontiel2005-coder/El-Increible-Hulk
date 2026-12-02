@@ -1,6 +1,7 @@
-const VERSION = 'imperium-v35';
+const VERSION = 'imperium-v36';
 const CORE = ['./', 'index.html', 'guard.js', 'vendor/fonts/cinzel-latin-500-normal.woff2', 'vendor/fonts/cinzel-latin-700-normal.woff2', 'vendor/fonts/archivo-latin-wdth-normal.woff2', 'styles.css', 'app.js', 'motion.js', 'config.js', 'manifest.webmanifest',
-  'vendor/chart.umd.min.js', 'vendor/supabase.min.js', 'icons/favicon-48.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'vendor/chart.umd.min.js', 'vendor/supabase.min.js', 'icons/favicon-48.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'img/guerrero.webp', 'img/torso.webp', 'img/torso2.webp', 'img/augusto.webp', 'img/joven.webp'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' = ignora la memoria HTTP del navegador (GitHub Pages permite guardarla 10 min).

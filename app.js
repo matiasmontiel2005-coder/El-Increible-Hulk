@@ -92,24 +92,32 @@ const tplCard = (t, sel) => `<button class="tpl ${sel ? 'on' : ''}" data-act="${
 const needsOnboarding = () => !(sb && user && !ui.synced) && !state.settings.onboarded && !state.sessions.length && !state.runs.length && !state.walks.length && !state.matches.length && !Object.values(state.routine).some(r => r.items?.length);
 function obSheet() {
   const o = ui.ob || (ui.ob = { step: 0, name: state.profile.name || user?.user_metadata?.name || '', goal: state.profile.goal || '', tpl: '' });
-  const dots = `<div class="ob-dots" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i <= o.step ? 'on' : ''}"></i>`).join('')}</div>`;
+  if (o.step === 3) { // Animación final mientras se arma el plan
+    const t = TEMPLATES.find(x => x.id === o.tpl);
+    return `<div class="ob-build"><span class="ph-k">${esc(o.name || 'Gladiador')},</span><h1>Armando tu plan</h1>
+      <div class="ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="p" cx="60" cy="60" r="52" pathLength="100"/></svg></div>
+      <ul class="ob-steps"><li>Eligiendo tus ejercicios</li><li>Repartiendo ${t ? t.days + ' días' : 'tu semana'}</li><li>Preparando tu primer entreno</li></ul></div>`;
+  }
+  const lab = ['Vos', 'Tu meta', 'Tu rutina'];
+  const bar = `<div class="ob-bar" aria-label="Paso ${o.step + 1} de 3">${lab.map((l, i) => `<div class="${i <= o.step ? 'on' : ''}"><i></i><span>${l}</span></div>`).join('')}</div>`;
   const skip = '<button class="btn-ghost btn-sm ob-skip" data-act="ob-skip">Saltar</button>';
-  if (o.step === 0) return `<div class="row between">${dots}${skip}</div><h2 style="margin-top:14px">Te damos la bienvenida al Coliseo</h2>
-    <p class="sub">En tres pasos dejás la app lista para tu primer entrenamiento.</p>
+  if (o.step === 0) return `<img class="ob-img" src="img/guerrero.webp" alt="" width="900" height="1200"><div class="ob-top">${skip}</div>
+    <div class="ob-hero"><span class="eyebrow-o">Bienvenido al Coliseo</span><h1 class="ob-big">Forjá tu<br><em>legión</em></h1><div class="ob-line"></div>
+    <p class="sub">Tu rutina, tus series y tu progreso, en un solo lugar. En tres pasos la dejás lista.</p>
     <label for="ob_n">¿Cómo te llamamos?</label><input id="ob_n" maxlength="24" autocomplete="nickname" placeholder="Tu nombre de gladiador" value="${esc(o.name)}">
-    <button class="btn-primary btn-block" style="margin-top:18px" data-act="ob-next">Continuar</button>`;
-  if (o.step === 1) return `<div class="row between">${dots}${skip}</div><h2 style="margin-top:14px">¿Qué querés lograr?</h2>
+    <button class="btn-primary btn-block" style="margin-top:18px" data-act="ob-next">Empezar</button></div>`;
+  if (o.step === 1) return `<div class="row between">${bar}${skip}</div>${ph('Paso 2', '¿Qué querés lograr?')}
     <p class="sub">Lo usamos para sugerirte una rutina. Podés cambiarla cuando quieras.</p>
     <div class="ob-goals">${Object.entries(OBJ).map(([k, n]) => `<button class="chip ${o.goal === k ? 'on' : ''}" data-act="ob-goal" data-g="${k}">${n}</button>`).join('')}</div>
     <div class="row" style="margin-top:18px"><button class="btn-ghost grow" data-act="ob-back">Atrás</button><button class="btn-primary grow" data-act="ob-next" ${o.goal ? '' : 'disabled'}>Continuar</button></div>`;
   const sug = { fuerza: 'tp4', musculo: 'ppl6', peso: 'fb3', activo: 'ini2' }[o.goal] || 'fb3';
   if (!o.tpl) o.tpl = sug;
-  return `<div class="row between">${dots}${skip}</div><h2 style="margin-top:14px">Elegí tu rutina</h2>
+  return `<div class="row between">${bar}${skip}</div>${ph('Paso 3', 'Elegí tu rutina')}
     <p class="sub">Te marcamos la que mejor va con tu objetivo. Después podés editar ejercicios, series y pesos.</p>
     <div class="tpls">${TEMPLATES.map(t => tplCard(t, t.id === o.tpl)).join('')}<button class="tpl ${o.tpl === 'none' ? 'on' : ''}" data-act="ob-tpl" data-id="none"><span class="tpl-n">+</span><span class="grow"><b>Armarla yo</b><span>Empezás con la semana vacía.</span></span></button></div>
-    <div class="row" style="margin-top:18px"><button class="btn-ghost grow" data-act="ob-back">Atrás</button><button class="btn-primary grow" data-act="ob-done">Empezar</button></div>`;
+    <div class="row" style="margin-top:18px"><button class="btn-ghost grow" data-act="ob-back">Atrás</button><button class="btn-primary grow" data-act="ob-done">Armar mi plan</button></div>`;
 }
-const obOpen = () => openModal(obSheet(), !!$('#modal .sheet'));
+const obOpen = () => openModal(obSheet(), 'ob' + (ui.ob?.step === 0 ? ' ob-first' : ''));
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -131,6 +139,11 @@ const fmtN = (n, dec = 1) => n == null ? '–' : (Math.round(n * 10 ** dec) / 10
 const fmtTime = min => { if (min == null) return '–'; const s = Math.round(min * 60); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return h ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`; };
 const fmtPace = (min, km) => (!min || !km) ? '–' : fmtTime(min / km) + '/km';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+// Encabezado en dos líneas: una línea chica arriba y el título grande abajo.
+const ph = (k, t, extra = '') => `<header class="ph"><div class="grow"><span class="ph-k">${k}</span><h1>${t}</h1></div>${extra}</header>`;
+const greet = () => { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'Buenos días,' : h >= 12 && h < 20 ? 'Buenas tardes,' : 'Buenas noches,'; };
+// Minutos estimados de un día de la rutina: cada serie más su descanso.
+const estMin = r => Math.max(5, Math.round((r?.items || []).reduce((a, it) => a + it.sets.length, 0) * ((state.settings.rest || 90) + 45) / 60 / 5) * 5);
 
 /* ---------- Estado ---------- */
 const emptyState = () => ({
@@ -371,10 +384,10 @@ function toast(msg, ms = 2600) {
   const el = $('#toast'); el.textContent = msg; el.classList.remove('hidden');
   clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), ms);
 }
-function openModal(html) {
+function openModal(html, cls = '') {
   const m = $('#modal'), again = !m.classList.contains('hidden') && !m.classList.contains('closing');
   clearTimeout(closeModal.t);
-  m.innerHTML = `<div class="sheet${again ? ' again' : ''}">${html}</div>`;
+  m.innerHTML = `<div class="sheet${again ? ' again' : ''}${cls ? ' ' + cls : ''}">${html}</div>`;
   [...m.firstElementChild.children].forEach((c, i) => c.style.setProperty('--n', Math.min(i, 10)));
   m.classList.remove('hidden', 'closing'); document.body.classList.add('sheet-open');
 }
@@ -511,7 +524,7 @@ V.foro = () => {
   const trained = trainingDates();
   const week = DAYS.map((_, i) => {
     const d = addDays(ws, i), r = state.routine[i]?.items?.length;
-    return `<div class="day ${d === t ? 'today' : ''} ${trained.has(d) ? 'done' : ''}">${DAY_S[i]}<small>${trained.has(d) ? '✔' : (r ? '⚔' : '·')}</small></div>`;
+    return `<div class="day ${d === t ? 'today' : ''} ${trained.has(d) ? 'done' : ''} ${r ? 'plan' : ''}" aria-label="${DAYS[i]} ${+d.slice(8)}${trained.has(d) ? ', entrenado' : r ? ', día de rutina' : ''}"><span>${DAY_S[i][0]}</span><b>${+d.slice(8)}</b><i></i></div>`;
   }).join('');
   const monthStart = t.slice(0, 8) + '01';
   const monthSessions = state.sessions.filter(s => s.date >= monthStart).length;
@@ -522,8 +535,21 @@ V.foro = () => {
   const hasData = state.sessions.length + state.runs.length + state.body.length + state.goals.length > 0;
   const lb = state.settings.lastBackup || 0, bdays = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
   const backupCard = hasData && (bdays === null || bdays >= 30) ? `<div class="card"><div class="row between"><div class="grow"><h3>Respaldo</h3><div class="muted small">${bdays === null ? 'Todavía no descargaste un respaldo de tus datos.' : `Hace ${bdays} días que no descargás un respaldo.`}</div></div><button data-act="export">Descargar</button></div></div>` : '';
+  const hasR = Object.values(state.routine).some(r => r.items?.length);
+  const nx = [1, 2, 3, 4, 5, 6, 7].map(k => (dIdx + k) % 7).find(i => state.routine[i]?.items?.length);
+  const hoy = active ? { k: 'En curso', t: active.name, m: `${active.entries.reduce((q, e) => q + e.sets.filter(x => x.done).length, 0)} de ${active.entries.reduce((q, e) => q + e.sets.length, 0)} series hechas`, b: '<a href="#/entrenar" class="btn btn-primary">Continuar</a>' }
+    : todayR?.items?.length ? { k: 'Hoy · ' + DAYS[dIdx], t: todayR.name || 'Entrenamiento', m: `${todayR.items.length} ejercicios · unos ${estMin(todayR)} min`, b: `<button class="btn-primary" data-act="start-day" data-day="${dIdx}">Entrenar</button>` }
+    : hasR ? { rest: true, k: 'Hoy · descanso', t: 'Día de descanso', m: nx != null ? `Próximo entreno: ${esc(state.routine[nx].name || DAYS[nx])} · ${DAYS[nx].toLowerCase()}` : 'El guerrero también repone fuerzas.', b: '<a href="#/rutina" class="btn btn-ghost">Ver rutina</a>' }
+    : { k: 'Empezá hoy', t: 'Armá tu rutina', m: 'Elegí una rutina lista o diseñá la tuya, día por día.', b: '<a href="#/rutina" class="btn btn-primary">Armar rutina</a>' };
+  const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `
-  <div class="card gold hero">
+  <p class="eyebrow">${fecha}</p>
+  ${ph(greet(), esc(profileName()))}
+  <div class="week">${week}</div>
+  <section class="hoy ${hoy.rest ? 'rest' : ''}"><img class="hoy-img" src="img/${hoy.rest ? 'torso2' : 'torso'}.webp" alt="" width="720" height="720">
+    <div class="hoy-in"><span class="pill">${hoy.k}</span><h2 class="hoy-t">${esc(hoy.t)}</h2><p>${hoy.m}</p>${hoy.b}</div></section>
+  <h2>Tu rango</h2>
+  <div class="card gold hero photo"><img class="hero-img" src="img/augusto.webp" alt="" width="720" height="960">
     <div class="lvls">
       <div class="lvl"><span class="k">Nivel actual</span><div class="laurel">${x.roman}</div><div class="rank-name">${x.rank.name}</div></div>
       <div class="lvl nxt"><span class="k">Siguiente nivel</span><div class="laurel">${x.next ? x.nextRoman : '✦'}</div><div class="rank-name">${x.next ? x.next.name : 'Máximo'}</div></div>
@@ -533,13 +559,7 @@ V.foro = () => {
     <details><summary>¿Cómo sumo gloria?</summary><p class="how">${x.next ? `Sumás gloria con cada entreno (+${fmtN(XP.sesion)}), serie (+${fmtN(XP.serie)}), kilómetro corrido (+${fmtN(XP.km)}) o caminado (+${fmtN(XP.caminata)}), partido de fútbol (+${fmtN(XP.partido)}), gol (+${fmtN(XP.gol)}), récord (+${fmtN(XP.record)}) y campaña cumplida (+${fmtN(XP.campana)}).` : 'Sos un Emperador. Mantené el ritmo.'}</p></details>
     <div class="quote">“${quote}”</div>
   </div>
-  <h2>Esta semana</h2>
-  <div class="week">${week}</div>
-  <div class="card" style="margin-top:12px">
-    ${active ? `<div class="row between"><div><h3>Batalla en curso</h3><div class="muted small">${esc(active.name)}</div></div><a href="#/entrenar" class="btn btn-primary" style="text-decoration:none">Continuar</a></div>`
-      : (todayR?.items?.length ? `<div class="row between"><div><h3>Hoy: ${esc(todayR.name || DAYS[dIdx])}</h3><div class="muted small">${todayR.items.length} ejercicios en tu rutina</div></div><button class="btn-primary" data-act="start-day" data-day="${dIdx}">Entrenar</button></div>`
-        : `<div class="row between"><div><h3>Hoy: ${DAYS[dIdx]}</h3><div class="muted small">${Object.values(state.routine).some(r => r.items?.length) ? 'Día de descanso. El guerrero también repone fuerzas.' : 'Todavía no armaste tu rutina.'}</div></div><a href="#/rutina" class="btn" style="text-decoration:none">${Object.values(state.routine).some(r => r.items?.length) ? 'Ver rutina' : 'Armar rutina'}</a></div>`)}
-  </div>
+  <h2>Este mes</h2>
   <div class="card statgrid g3">
     <div class="stat"><b>${monthSessions}</b><span>Sesiones del mes</span></div>
     <div class="stat"><b>${fmtN(monthKm)}</b><span>Km del mes</span></div>
@@ -575,7 +595,7 @@ V.rutina = () => {
   const d = ui.routineDay, r = state.routine[d] || { name: '', items: [] };
   const chips = DAYS.map((n, i) => `<button class="chip ${i === d ? 'on' : ''}" data-act="rday" data-day="${i}">${DAY_S[i]}${state.routine[i]?.items?.length ? ' •' : ''}</button>`).join('');
   return `
-  <div class="row between" style="align-items:flex-start"><h1>Rutina semanal</h1><button class="btn-sm" data-act="tpl-open">Rutinas listas</button></div><p class="sub">Diseñá cada día: ejercicios, series, repeticiones y peso objetivo.</p>
+  ${ph('Tu semana', 'Rutina', '<button class="btn-sm" data-act="tpl-open">Rutinas listas</button>')}<p class="sub">Diseñá cada día: ejercicios, series, repeticiones y peso objetivo.</p>
   <div class="chips" style="margin-bottom:12px">${chips}</div>
   <div class="card">
     <label style="margin-top:0">${DAYS[d]} — nombre del día (opcional)</label>
@@ -606,7 +626,7 @@ function startView() {
   const opts = DAYS.map((n, i) => `<option value="${i}" ${i === d ? 'selected' : ''}>${n}${state.routine[i]?.name ? ' — ' + esc(state.routine[i].name) : ''}${state.routine[i]?.items?.length ? '' : ' (vacío)'}</option>`).join('');
   const all = sessionsSorted().reverse(), recent = all.slice(0, ui.histN || 6);
   return `
-  <h1>Entrenar</h1><p class="sub">Registrá cada serie en vivo, con descanso cronometrado.</p>
+  ${ph('Al coliseo', 'Entrenar')}<p class="sub">Registrá cada serie en vivo, con descanso cronometrado.</p>
   <div class="card gold">
     <label style="margin-top:0">¿Qué día de tu rutina?</label>
     <select data-in="startday">${opts}</select>
@@ -645,7 +665,7 @@ function paintMin() {
 function liveView() {
   const a = state.active, mn = liveMin(a);
   return `
-  <div class="row between"><div><h1>${esc(a.name)}</h1><p class="sub" style="margin:0">${fmtD(a.date)} · empezó ${new Date(a.start).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p></div></div>
+  <div class="row between"><div class="grow">${ph(a.edit ? 'Editando' : 'En batalla', esc(a.name))}<p class="sub" style="margin:0">${fmtD(a.date)} · empezó ${new Date(a.start).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p></div></div>
   ${a.edit ? '<p class="hint" style="margin:8px 0 0">Estás editando un entrenamiento que ya habías terminado. Al terminar, reemplaza la versión anterior.</p>' : ''}
   <div style="height:12px"></div>
   ${a.entries.length > 1 ? `<div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn-sm btn-ghost" data-act="live-toggleall">${a.entries.every((_, i) => mn[i]) ? 'Expandir todos' : 'Minimizar todos'}</button></div>` : ''}
@@ -685,8 +705,17 @@ V.progreso = () => {
   const seg = [['fuerza', 'Fuerza'], ['cuerpo', 'Cuerpo'], ['constancia', 'Constancia']]
     .map(([k, n]) => `<button class="${ui.progTab === k ? 'on' : ''}" data-act="ptab" data-t="${k}">${n}</button>`).join('');
   const jd = ui.justDone && state.sessions.find(x => x.id === ui.justDone);
-  return `<h1>Progreso</h1><p class="sub">Se actualiza solo con cada registro.</p>${jd ? `<div class="card gold share-cta"><div class="grow"><h3>Entrenamiento terminado</h3><div class="muted small">Compartilo como imagen con tu resumen y tus récords.</div></div><button class="btn-primary btn-sm" data-act="share-open" data-id="${jd.id}">Compartir</button><button class="btn-ghost icon-btn" data-act="share-dismiss" aria-label="Cerrar aviso">✕</button></div>` : ''}<div class="seg" style="margin-bottom:14px">${seg}</div>${V['prog_' + ui.progTab]()}`;
+  return `${ph('Cómo venís,', 'Tus números')}<p class="sub">Se actualiza solo con cada registro.</p>${jd ? `${victoryCard(jd)}` : ''}<div class="seg" style="margin-bottom:14px">${seg}</div>${V['prog_' + ui.progTab]()}`;
 };
+// Tarjeta de victoria al terminar un entrenamiento: resumen grande y botón para compartir.
+function victoryCard(s) {
+  const sets = s.entries.reduce((a, e) => a + e.sets.length, 0), vol = s.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0);
+  return `<section class="victory share-cta"><img class="victory-img" src="img/joven.webp" alt="" width="720" height="960">
+    <button class="btn-ghost icon-btn victory-x" data-act="share-dismiss" aria-label="Cerrar aviso">✕</button>
+    <div class="victory-in"><span class="pill">Entrenamiento terminado</span><h2 class="hoy-t">Victoria</h2><p>${esc(s.name)}</p>
+    <div class="victory-n"><div><b>${sets}</b><span>series</span></div><div><b>${fmtN(Math.round(vol))}</b><span>kg movidos</span></div><div><b>${s.prs?.length || 0}</b><span>récords</span></div></div>
+    <button class="btn-primary" data-act="share-open" data-id="${s.id}">Compartir</button></div></section>`;
+}
 V.prog_fuerza = () => {
   const withHist = allEx().filter(e => exHistory(e.id).length);
   if (!withHist.length) return `<div class="card empty"><b>Todavía no hay datos de fuerza</b>Completá series en un entrenamiento y acá vas a ver cómo evoluciona cada ejercicio.<br><a class="btn btn-gold" style="text-decoration:none;display:inline-block" href="#/entrenar">Ir a Entrenar</a></div>`;
@@ -766,7 +795,7 @@ V.metas = () => {
   const items = state.goals.map(g => ({ g, p: goalProgress(g) }));
   const order = { atrasada: 0, ritmo: 1, vencida: 2, cumplida: 3 };
   items.sort((a, b) => order[a.p.status] - order[b.p.status] || a.g.deadline.localeCompare(b.g.deadline));
-  return `<h1>Campañas</h1><p class="sub">Objetivos con meta y fecha límite. El progreso se calcula solo con tus entrenos.</p>
+  return `${ph('Tus objetivos', 'Campañas')}<p class="sub">Objetivos con meta y fecha límite. El progreso se calcula solo con tus entrenos.</p>
   <button class="btn-primary btn-block" data-act="goal-new" style="margin-bottom:14px">+ Nueva campaña</button>
   ${items.length ? items.map(({ g, p }) => goalCard(g, p)).join('') : `<div class="card empty"><b>No hay campañas</b>Un guerrero sin objetivo es un turista. Fijá una meta con fecha límite y el progreso se calcula solo.</div>`}`;
 };
@@ -795,7 +824,7 @@ const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + m % 60 + 
 V.correr = () => {
   const T = [['correr', 'Correr'], ['caminata', 'Caminata'], ['futbol', 'Fútbol']], cur = T.find(t => t[0] === ui.runTab) || T[0];
   const seg = T.map(([k, n]) => `<button class="${cur[0] === k ? 'on' : ''}" data-act="rtab" data-t="${k}">${n}</button>`).join('');
-  return `<h1>${cur[1]}</h1><div class="seg" style="margin:0 0 14px">${seg}</div>` + (cur[0] === 'futbol' ? futbolView() : cur[0] === 'caminata' ? walkView() : runView());
+  return `${ph('Cardio', cur[1])}<div class="seg" style="margin:0 0 14px">${seg}</div>` + (cur[0] === 'futbol' ? futbolView() : cur[0] === 'caminata' ? walkView() : runView());
 };
 const walk2 = w => `<div class="run3 two"><div><b>${fmtN(w.km, 2)}</b><span>Kilómetros</span></div><div><b>${fmtTime(w.pace)}</b><span>Ritmo por km</span></div></div>`;
 function walkView() {
@@ -852,7 +881,7 @@ function afterCorrer() {
 
 /* --- Ajustes --- */
 V.ajustes = () => `
-  <h1>Ajustes</h1><p class="sub">Cuenta, sincronización y respaldo.</p>
+  ${ph('Tu cuenta', 'Ajustes')}<p class="sub">Cuenta, sincronización y respaldo.</p>
   <div class="card"><h3>Cuenta</h3>
     ${sb ? (user ? `<p class="muted small">Sesión: ${esc(user.email)}</p><p class="small" id="syncBadge">${syncText()}</p>
       <div class="row wrap"><button data-act="sync-now">Sincronizar ahora</button><button class="btn-danger" data-act="logout">Cerrar sesión</button></div>`
@@ -906,8 +935,10 @@ V.legal = () => {
 /* --- Auth --- */
 V.auth = () => {
   const up = ui.authMode === 'signup';
-  return `<div class="auth"><img class="crest-img" src="icons/icon-192.png" alt="Imperium" width="88" height="88"><h1>IMPERIUM</h1>
-  <p class="auth-lead">Registrá cada serie, mirá cómo progresás y medite con un rival.</p>
+  return `<div class="auth"><div class="auth-hero"><img class="auth-img" src="img/guerrero.webp" alt="" width="900" height="1200">
+  <div class="auth-brand"><img class="crest-img" src="icons/icon-192.png" alt="" width="40" height="40"><span>IMPERIUM</span></div>
+  <h1 class="ob-big">${up ? 'Sumate a la<br><em>legión</em>' : 'Volvé al<br><em>coliseo</em>'}</h1><div class="ob-line"></div>
+  <p class="auth-lead">Registrá cada serie, mirá cómo progresás y medite con un rival.</p></div>
   <div class="card auth-card"><div class="seg" role="tablist" style="margin-bottom:6px"><button type="button" role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" data-act="auth-mode" data-m="login">Entrar</button><button type="button" role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" data-act="auth-mode" data-m="signup">Crear cuenta</button></div>
   <form id="authform" autocomplete="on">
     ${up ? '<label>Nombre de gladiador</label><input id="a_n" maxlength="24" autocomplete="nickname" placeholder="Cómo te verán en la Arena">' : ''}
@@ -1264,8 +1295,11 @@ const ACTIONS = {
     const o = ui.ob; state.settings.onboarded = true;
     state.profile = { ...state.profile, ...(o.name ? { name: o.name } : {}), ...(o.goal ? { goal: o.goal } : {}) };
     const ok = o.tpl && o.tpl !== 'none' && applyTemplate(o.tpl);
-    save(); ui.ob = null; closeModal();
-    if (ok) { ui.routineDay = +Object.keys(state.routine)[0]; toast('Rutina lista. Revisala y ajustá los pesos.'); location.hash = '#/rutina'; } else render(true);
+    save();
+    const fin = () => { ui.ob = null; closeModal(); if (ok) { ui.routineDay = +Object.keys(state.routine)[0]; toast('Rutina lista. Revisala y ajustá los pesos.'); location.hash = '#/rutina'; } else render(true); };
+    if (!ok) return fin();
+    o.step = 3; obOpen(); // muestra "Armando tu plan" un instante; los datos ya quedaron guardados
+    setTimeout(fin, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 1900);
   },
   'tpl-open': () => openModal(`<h2 style="margin-top:0">Rutinas listas para usar</h2><p class="sub">Reemplaza toda tu semana. Los pesos quedan vacíos y se completan en tu primer entrenamiento.</p><div class="tpls">${TEMPLATES.map(t => tplCard(t)).join('')}</div><button class="btn-ghost btn-block" style="margin-top:12px" data-act="modal-close">Cancelar</button>`),
   'tpl-apply': el => {
@@ -1456,7 +1490,7 @@ async function authSubmit(isSignup) {
 /* ---------- Eventos ---------- */
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-act]'); if (el) { if (el.type === 'submit') ev.preventDefault(); ACTIONS[el.dataset.act]?.(el, ev); return; }
-  if (ev.target.id === 'modal') { if (ui.ob) ACTIONS['ob-skip'](); else closeModal(); }
+  if (ev.target.id === 'modal') { if (ui.ob?.step === 3) return; if (ui.ob) ACTIONS['ob-skip'](); else closeModal(); }
 });
 document.addEventListener('submit', ev => { if (ev.target.id === 'authform') ev.preventDefault(); });
 document.addEventListener('input', ev => {
