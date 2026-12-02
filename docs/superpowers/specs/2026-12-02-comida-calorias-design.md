@@ -1,6 +1,6 @@
 # Comida y calorías: diseño
 
-Fecha: 2026-12-02 · Estado: aprobado por Matías ("hacé todo"). Las decisiones marcadas *(criterio propio)* las tomé yo y él las puede cambiar.
+Fecha: 2026-12-02 · Estado: pedido por Matías ("haz todo y sigue con las fotos y calorías"); no revisó este documento. Las decisiones marcadas *(criterio propio)* las tomé yo y él las puede cambiar.
 
 ## Por qué
 

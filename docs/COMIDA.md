@@ -10,7 +10,7 @@ queda guardada en Supabase y nunca llega al teléfono.
 ## 1. Crear la clave de la IA
 
 1. Entrá a **console.anthropic.com** y creá una cuenta (o iniciá sesión).
-2. En **Billing**, cargá crédito. Cada foto cuesta unos 2 centavos de dólar.
+2. En **Billing**, cargá crédito. Cada foto cuesta entre 2 y 5 centavos de dólar aproximadamente (incluye el razonamiento de la IA). Con 5 fotos por día son unos 3 a 8 dólares por mes.
 3. En **API Keys**, tocá **Create Key**, ponele de nombre `imperium` y copiá la clave
    (empieza con `sk-ant-`). Solo se muestra una vez.
 
@@ -35,7 +35,7 @@ queda guardada en Supabase y nunca llega al teléfono.
 
 En **SQL Editor**, pegá todo `supabase/schema.sql` y ejecutalo. Se puede correr las veces
 que quieras: crea la tabla `food_scans`, que cuenta las fotos de cada persona por día
-(máximo 40) para que nadie gaste tu crédito de más.
+(máximo 40). Si no corrés este paso, las fotos funcionan igual pero **sin límite diario** (la función lo avisa en sus registros).
 
 ## 5. Probar
 

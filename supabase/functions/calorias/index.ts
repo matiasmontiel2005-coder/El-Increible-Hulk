@@ -3,7 +3,7 @@
 // como secreto de Supabase: nunca llega al teléfono.
 //
 // Instalación: ver docs/COMIDA.md.
-import Anthropic from "npm:@anthropic-ai/sdk";
+import Anthropic from "npm:@anthropic-ai/sdk@1.15.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MAX_B64 = 2_000_000;     // ~1,5 MB de imagen
@@ -64,10 +64,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "método" }, 405);
 
   // 1) Solo usuarios con sesión.
-  const auth = req.headers.get("Authorization") ?? "";
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const url = Deno.env.get("SUPABASE_URL")!;
-  const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
-  const { data: { user } } = await asUser.auth.getUser();
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: { user } } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
   if (!user) return json({ error: "sesión" }, 401);
 
   // 2) Validar la imagen.
@@ -79,12 +79,13 @@ Deno.serve(async (req) => {
   if (image.length > MAX_B64) return json({ error: "tamaño" }, 413);
 
   // 3) Límite diario por usuario (tabla food_scans, solo accesible con la clave de servicio).
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const day = new Date().toISOString().slice(0, 10);
-  const { data: row } = await admin.from("food_scans").select("n").eq("user_id", user.id).eq("day", day).maybeSingle();
+  const { data: row, error: e1 } = await admin.from("food_scans").select("n").eq("user_id", user.id).eq("day", day).maybeSingle();
   const used = row?.n ?? 0;
   if (used >= PER_DAY) return json({ error: "límite" }, 429);
-  await admin.from("food_scans").upsert({ user_id: user.id, day, n: used + 1 });
+  const { error: e2 } = await admin.from("food_scans").upsert({ user_id: user.id, day, n: used + 1 });
+  // Si falta la tabla (no se volvió a correr schema.sql) la foto se analiza igual, pero sin límite: queda avisado en los registros.
+  if (e1 || e2) console.warn("food_scans: no se pudo contar la foto; ¿falta correr schema.sql?", (e1 ?? e2)?.message);
 
   // 4) Pedirle a Claude la estimación, con salida estructurada.
   const client = new Anthropic(); // lee ANTHROPIC_API_KEY
