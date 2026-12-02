@@ -565,12 +565,5 @@ button.btn-gold, .btn-gold, .btn-sm, .btn-ghost { border-radius: 999px; }
 .food-list { margin: 10px 0; max-height: 52dvh; overflow-y: auto; }
 .food-opt { all: unset; box-sizing: border-box; display: flex; width: 100%; gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
 .food-opt:focus-visible { outline: 2px solid var(--accent); }
-.scan-it .scan-g { width: 76px; text-align: center; padding: 8px 4px; }
-.conf { font-weight: 650; } .conf.c-alta { color: var(--g4); } .conf.c-media { color: var(--accent); } .conf.c-baja { color: var(--warn); }
-.scan-tot { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 2px 14px; color: var(--muted); }
-.scan-tot b { font-family: var(--disp); font-stretch: 62%; font-weight: 850; font-size: 30px; color: var(--hi); }
-.scan-load { text-align: center; padding: 26px 0 18px; }
-.spin { width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 .chips.wrap { flex-wrap: wrap; }
 @media (max-width: 360px) { .food-sum { flex-direction: column; align-items: stretch; } .kring { margin: 0 auto; } }

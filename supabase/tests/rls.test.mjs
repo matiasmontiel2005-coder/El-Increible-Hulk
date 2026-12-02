@@ -78,9 +78,4 @@ await as('authenticated', A);
 await expect('código con formato inválido rechazado', ()=>db.query(`update public.profiles set grupo='abc' where user_id='${A}'`), true, 'profiles_grupo');
 const gB = await db.query(`update public.profiles set grupo=null where user_id='${B}'`); chk(gB.affectedRows===0, 'A NO puede sacar a B de su grupo', gB.affectedRows);
 await as('anon'); await expect('anon NO puede consultar el grupo', ()=>db.query('select public.mi_grupo()'), true, 'permission denied');
-// 7) comida: el contador de fotos solo lo toca la función (clave de servicio)
-await as('authenticated', A);
-await expect('A NO puede leer el contador de fotos', ()=>db.query('select * from public.food_scans'), true, 'permission denied');
-await expect('A NO puede subirse el límite de fotos', ()=>db.query(`insert into public.food_scans(user_id,day,n) values ('${A}','2026-12-02',0)`), true, 'permission denied');
-await as('anon'); await expect('anon NO puede tocar el contador de fotos', ()=>db.query('select * from public.food_scans'), true, 'permission denied');
 console.log(`\n${ok} pruebas correctas, ${fail} con problemas`); process.exit(fail?1:0);

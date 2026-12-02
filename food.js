@@ -96,32 +96,9 @@
       const kcal = num(e.kcal, 0, 5000); if (!name || kcal == null) return null;
       return { id: e.id, date: e.date, t: num(e.t, 0, 4e12) ?? 0, name, kcal: Math.round(kcal),
         p: Math.round((num(e.p, 0, 500) ?? 0) * 10) / 10, c: Math.round((num(e.c, 0, 1000) ?? 0) * 10) / 10, f: Math.round((num(e.f, 0, 500) ?? 0) * 10) / 10,
-        g: num(e.g, 0, 5000) == null ? null : Math.round(num(e.g, 0, 5000)), src: ['foto', 'tabla', 'mano'].includes(e.src) ? e.src : 'mano' };
+        g: num(e.g, 0, 5000) == null ? null : Math.round(num(e.g, 0, 5000)), src: e.src === 'tabla' ? 'tabla' : 'mano' };
     }).filter(Boolean);
   }
 
-  // Escala un alimento estimado a otros gramos (las kcal y macros cambian en proporción).
-  function scale(it, g) {
-    const base = it.g0 || it.g || 0; g = num(g, 0, 5000) ?? 0;
-    if (!base) return { ...it, g };
-    const k = g / base;
-    return { ...it, g, kcal: Math.round(it.kcal0 * k), p: Math.round(it.p0 * k * 10) / 10, c: Math.round(it.c0 * k * 10) / 10, f: Math.round(it.f0 * k * 10) / 10 };
-  }
-
-  // Achica la foto a 1024 px como máximo y la devuelve en JPEG base64 (sin el prefijo data:).
-  function shrink(file, max = 1024, q = 0.82) {
-    return new Promise((res, rej) => {
-      const url = URL.createObjectURL(file), img = new Image();
-      img.onload = () => {
-        const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-        const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        res(c.toDataURL('image/jpeg', q).split(',')[1]);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('imagen')); };
-      img.src = url;
-    });
-  }
-
-  root.Food = { FOODS, ACT, ACT_TXT, GOAL, GOAL_TXT, sanNutri, target, fromTdee, adapt, sanFood, scale, shrink };
+  root.Food = { FOODS, ACT, ACT_TXT, GOAL, GOAL_TXT, sanNutri, target, fromTdee, adapt, sanFood };
 })(typeof window !== 'undefined' ? window : globalThis);

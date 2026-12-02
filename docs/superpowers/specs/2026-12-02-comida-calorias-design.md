@@ -1,5 +1,7 @@
 # Comida y calorías: diseño
 
+> **Actualización 2026-12-02:** Matías pidió sacar la foto del plato ("no es necesario"). Se eliminaron la foto, la función `calorias`, la tabla `food_scans` y el cambio de CSP. Quedan la tabla de alimentos, la carga a mano y la meta diaria con ajuste. Lo que sigue sobre la foto queda solo como registro.
+
 Fecha: 2026-12-02 · Estado: pedido por Matías ("haz todo y sigue con las fotos y calorías"); no revisó este documento. Las decisiones marcadas *(criterio propio)* las tomé yo y él las puede cambiar.
 
 ## Por qué

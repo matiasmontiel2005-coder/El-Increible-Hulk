@@ -97,15 +97,5 @@ create trigger profiles_updated_at before insert or update on public.profiles
 drop table if exists public.strava_tokens;
 drop table if exists public.incoming_runs;
 drop table if exists public.ingest_tokens;
+drop table if exists public.food_scans;
 
--- ============ Comida: contador de fotos analizadas por día ============
--- Lo usa solo la función "calorias" con la clave de servicio, para limitar las fotos por usuario.
--- Con RLS activado y sin políticas, nadie más (anon ni authenticated) puede leerla ni escribirla.
-create table if not exists public.food_scans (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  day date not null,
-  n int not null default 0 check (n >= 0 and n <= 1000),
-  primary key (user_id, day)
-);
-alter table public.food_scans enable row level security;
-revoke all on public.food_scans from anon, authenticated;
