@@ -139,6 +139,7 @@ const fmtN = (n, dec = 1) => n == null ? '–' : (Math.round(n * 10 ** dec) / 10
 const fmtTime = min => { if (min == null) return '–'; const s = Math.round(min * 60); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return h ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`; };
 const fmtPace = (min, km) => (!min || !km) ? '–' : fmtTime(min / km) + '/km';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`; // 1 ejercicio / 2 ejercicios
 // Encabezado en dos líneas: una línea chica arriba y el título grande abajo.
 const ph = (k, t, extra = '') => `<header class="ph"><div class="grow"><span class="ph-k">${k}</span><h1>${t}</h1></div>${extra}</header>`;
 const greet = () => { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'Buenos días,' : h >= 12 && h < 20 ? 'Buenas tardes,' : 'Buenas noches,'; };
@@ -535,11 +536,11 @@ V.foro = () => {
   const active = state.active;
   const hasData = state.sessions.length + state.runs.length + state.body.length + state.goals.length > 0;
   const lb = state.settings.lastBackup || 0, bdays = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
-  const backupCard = hasData && (bdays === null || bdays >= 30) ? `<div class="card"><div class="row between"><div class="grow"><h3>Respaldo</h3><div class="muted small">${bdays === null ? 'Todavía no descargaste un respaldo de tus datos.' : `Hace ${bdays} días que no descargás un respaldo.`}</div></div><button data-act="export">Descargar</button></div></div>` : '';
+  const backupCard = hasData && (bdays === null || bdays >= 30) ? `<div class="card"><div class="row between"><div class="grow"><h3>Respaldo</h3><div class="muted small">${bdays === null ? 'Todavía no descargaste un respaldo de tus datos.' : `Hace ${pl(bdays, 'día', 'días')} que no descargás un respaldo.`}</div></div><button data-act="export">Descargar</button></div></div>` : '';
   const hasR = Object.values(state.routine).some(r => r.items?.length);
   const nx = [1, 2, 3, 4, 5, 6, 7].map(k => (dIdx + k) % 7).find(i => state.routine[i]?.items?.length);
-  const hoy = active ? { k: 'En curso', t: active.name, m: `${active.entries.reduce((q, e) => q + e.sets.filter(x => x.done).length, 0)} de ${active.entries.reduce((q, e) => q + e.sets.length, 0)} series hechas`, b: '<a href="#/entrenar" class="btn btn-primary">Continuar</a>' }
-    : todayR?.items?.length ? { k: 'Hoy · ' + DAYS[dIdx], t: todayR.name || 'Entrenamiento', m: `${todayR.items.length} ejercicios · unos ${estMin(todayR)} min`, b: `<button class="btn-primary" data-act="start-day" data-day="${dIdx}">Entrenar</button>` }
+  const hoy = active ? { k: 'En curso', t: active.name, m: `${active.entries.reduce((q, e) => q + e.sets.filter(x => x.done).length, 0)} de ${pl(active.entries.reduce((q, e) => q + e.sets.length, 0), 'serie hecha', 'series hechas')}`, b: '<a href="#/entrenar" class="btn btn-primary">Continuar</a>' }
+    : todayR?.items?.length ? { k: 'Hoy · ' + DAYS[dIdx], t: todayR.name || 'Entrenamiento', m: `${pl(todayR.items.length, 'ejercicio', 'ejercicios')} · unos ${estMin(todayR)} min`, b: `<button class="btn-primary" data-act="start-day" data-day="${dIdx}">Entrenar</button>` }
     : hasR ? { rest: true, k: 'Hoy · descanso', t: 'Día de descanso', m: nx != null ? `Próximo entreno: ${esc(state.routine[nx].name || DAYS[nx])} · ${DAYS[nx].toLowerCase()}` : 'El guerrero también repone fuerzas.', b: '<a href="#/rutina" class="btn btn-ghost">Ver rutina</a>' }
     : { k: 'Empezá hoy', t: 'Armá tu rutina', m: 'Elegí una rutina lista o diseñá la tuya, día por día.', b: '<a href="#/rutina" class="btn btn-primary">Armar rutina</a>' };
   const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -551,7 +552,7 @@ V.foro = () => {
     <div class="hoy-in"><span class="pill">${hoy.k}</span><h2 class="hoy-t">${esc(hoy.t)}</h2><p>${hoy.m}</p>${hoy.b}</div></section>
   ${homeFoodCard()}
   <h2>Tu rango</h2>
-  <div class="card gold hero photo"><img class="hero-img" src="img/augusto.webp" alt="" width="720" height="960">
+  <div class="card gold hero photo"><img class="hero-img" src="img/augusto.webp" alt="" width="720" height="960" loading="lazy" decoding="async">
     <div class="lvls">
       <div class="lvl"><span class="k">Nivel actual</span><div class="laurel">${x.roman}</div><div class="rank-name">${x.rank.name}</div></div>
       <div class="lvl nxt"><span class="k">Siguiente nivel</span><div class="laurel">${x.next ? x.nextRoman : '✦'}</div><div class="rank-name">${x.next ? x.next.name : 'Máximo'}</div></div>
@@ -577,7 +578,7 @@ function goalTitle(g) {
   if (g.type === 'strength') return `${exName(g.exId)}: ${fmtN(g.target)} kg`;
   if (g.type === 'body') return `${MEASURES[g.measure].name}: ${fmtN(g.target)} ${MEASURES[g.measure].unit}`;
   if (g.type === 'run') return g.mode === 'total' ? `Correr ${fmtN(g.target)} km en total` : g.mode === 'longest' ? `Una salida de ${fmtN(g.target)} km` : `${g.km} km en ${fmtTime(g.target)}`;
-  return `${g.perWeek} entrenos por semana`;
+  return `${pl(g.perWeek, 'entreno', 'entrenos')} por semana`;
 }
 const GOAL_ICON = { strength: '🏋', body: '📏', run: '👟', habit: '🔥' };
 function goalCard(g, p, compact = false) {
@@ -630,8 +631,8 @@ function startView() {
   return `
   ${ph('Al coliseo', 'Entrenar')}<p class="sub">Registrá cada serie en vivo, con descanso cronometrado.</p>
   <div class="card gold">
-    <label style="margin-top:0">¿Qué día de tu rutina?</label>
-    <select data-in="startday">${opts}</select>
+    <label for="startday" style="margin-top:0">¿Qué día de tu rutina?</label>
+    <select id="startday" data-in="startday">${opts}</select>
     <button class="btn-primary btn-block" style="margin-top:12px" data-act="start-day" data-day="${d}">Comenzar batalla</button>
     <button class="btn-block btn-ghost" style="margin-top:8px" data-act="start-free">Entrenamiento libre</button>
   </div>
@@ -641,7 +642,7 @@ function startView() {
     const vol = s.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0);
     return `<div class="list-item hist"><button class="hist-main" data-act="sess-view" data-id="${s.id}"><span class="hist-date"><b>${+s.date.slice(8)}</b>${MES[+s.date.slice(5, 7) - 1]}</span>
       <span class="grow"><span class="hist-t">${esc(s.name)}${s.prs?.length ? `<span class="pr">${s.prs.length} PR</span>` : ''}</span>
-      <span class="hist-m">${sets} series · ${fmtN(Math.round(vol))} kg${s.dur ? ' · ' + s.dur + ' min' : ''}</span></span></button>
+      <span class="hist-m">${pl(sets, 'serie', 'series')} · ${fmtN(Math.round(vol))} kg${s.dur ? ' · ' + s.dur + ' min' : ''}</span></span></button>
       <button class="btn-sm" data-act="sess-reopen" data-id="${s.id}" aria-label="Reabrir y editar ${esc(s.name)}">Editar</button></div>`;
   }).join('')}${all.length > recent.length ? `<button class="btn-block btn-ghost" style="margin-top:12px" data-act="hist-more">Ver ${Math.min(all.length - recent.length, 20)} más</button>` : ''}</div>` : `<div class="card empty"><b>Todavía no hay entrenamientos</b>Cuando termines el primero, aparece acá con sus series y su volumen.</div>`}`;
 }
@@ -727,7 +728,7 @@ V.prog_fuerza = () => {
   const bestRepsAtMax = Math.max(...h.filter(x => x.best === best).map(x => x.bestReps)); // repeticiones con el peso máximo
   const first = h[0].best;
   return `
-  <select data-in="progex">${withHist.map(e => `<option value="${e.id}" ${e.id === ui.exId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
+  <select data-in="progex" aria-label="Ejercicio">${withHist.map(e => `<option value="${e.id}" ${e.id === ui.exId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
   <div class="card statgrid g2" style="margin-top:12px">
     <div class="stat"><b>${fmtN(best)}</b><span>Peso máximo (kg)</span></div>
     <div class="stat"><b>${bestRepsAtMax}</b><span>Reps con ese peso</span></div>
@@ -893,9 +894,9 @@ V.ajustes = () => `
   ${sb && user ? `<div class="card"><h3>Arena</h3><p class="muted small">Tu nombre y un resumen (gloria, sesiones, km, récords, cargas máximas y tus últimas carreras con kilómetros, duración y ritmo) quedan visibles para otros gladiadores. Tu peso corporal, medidas, rutina y notas nunca se comparten.</p>
     <label>Nombre de gladiador</label><input data-in="pname" maxlength="24" value="${esc(profileName())}">
     <label class="switch"><input type="checkbox" data-in="pshare" ${state.profile?.share !== false ? 'checked' : ''}> Compartir mi progreso con otros</label></div>` : ''}
-  <div class="card"><h3>Descanso entre series</h3><label>Segundos</label><input type="number" inputmode="numeric" min="10" max="600" step="5" data-in="rest" value="${state.settings.rest}"></div>
+  <div class="card"><h3>Descanso entre series</h3><label for="restsec">Segundos</label><input id="restsec" type="number" inputmode="numeric" min="10" max="600" step="5" data-in="rest" value="${state.settings.rest}"></div>
   <div class="card"><h3>Respaldo</h3><p class="muted small">Descargá todos tus datos o restaurá un respaldo. ${state.settings.lastBackup ? 'Último respaldo: ' + new Date(state.settings.lastBackup).toLocaleDateString('es-AR') + '.' : 'Todavía no descargaste ninguno.'}</p>
-    <div class="row wrap"><button data-act="export">Exportar JSON</button><button data-act="import">Importar JSON</button></div>
+    <div class="row wrap"><button data-act="export">Descargar respaldo</button><button data-act="import">Restaurar respaldo</button></div>
     <input type="file" id="impfile" accept="application/json" class="hidden"></div>
   <div class="card red"><h3 class="red-t">Zona de peligro</h3><p class="muted small">Borra todos los datos de este dispositivo${user ? ' y de tu cuenta' : ''}. No se puede deshacer.</p>
     <button class="btn-danger" data-act="wipe">Borrar todo</button></div>
@@ -938,7 +939,7 @@ V.comida = () => {
   <div class="card food-sum">${kcalRing(tot.kcal, g?.kcal)}
     <div class="grow"><div class="food-tot"><b>${kc(tot.kcal)}</b> ${g ? `de ${kc(g.kcal)} kcal` : 'kcal comidas'}</div>
     ${macroBar('Proteína', tot.p, g?.p, 'm-p')}${macroBar('Carbohidratos', tot.c, g?.c, 'm-c')}${macroBar('Grasas', tot.f, g?.f, 'm-f')}</div></div>
-  <div class="food-acts"><button class="btn-primary btn-block" data-act="food-search">Buscar alimento</button>
+  <div class="food-acts"><button class="${g ? 'btn-primary ' : ''}btn-block" data-act="food-search">Buscar alimento</button>
     <button class="btn-block" data-act="food-manual">Cargar a mano</button></div>
   <h2>${lbl === 'Hoy' ? 'Lo de hoy' : lbl}</h2>
   ${list.length ? `<div class="card">${list.map(e => `<div class="list-item food-it"><div class="grow"><b>${esc(e.name)}</b><div class="muted small">${e.g ? e.g + ' g · ' : ''}P ${fmtN(e.p, 0)} · C ${fmtN(e.c, 0)} · G ${fmtN(e.f, 0)}</div></div>
@@ -947,7 +948,7 @@ V.comida = () => {
   ${g ? `<h2>Tu semana</h2><div class="card statgrid g2">
     <div class="stat"><b>${avg ? kc(avg) : '–'}</b><span>Promedio diario (7 días)</span></div>
     <div class="stat"><b>${kc(g.tdee)}</b><span>Gasto diario estimado</span></div></div>
-    <p class="muted small food-note">${g.ad.adjusted ? `Meta ajustada con tus datos de las últimas semanas: comiste en promedio y tu peso cambió ${fmtN(g.ad.slopeWeek, 2)} kg por semana, así que tu gasto real ronda las ${kc(g.ad.obs)} kcal.` : `La meta sale de una fórmula (Mifflin-St Jeor). Cuando tengas 14 días cargados y 3 pesajes en 10 días o más, se ajusta sola con tus datos reales (llevás ${g.ad.days} días y ${g.ad.weighs} pesajes).`}</p>` : ''}`;
+    <p class="muted small food-note">${g.ad.adjusted ? `Meta ajustada con tus datos de las últimas semanas: comiste en promedio y tu peso cambió ${fmtN(g.ad.slopeWeek, 2)} kg por semana, así que tu gasto real ronda las ${kc(g.ad.obs)} kcal.` : `La meta sale de una fórmula (Mifflin-St Jeor). Cuando tengas 14 días cargados y 3 pesajes en 10 días o más, se ajusta sola con tus datos reales (llevás ${pl(g.ad.days, 'día', 'días')} y ${pl(g.ad.weighs, 'pesaje', 'pesajes')}).`}</p>` : ''}`;
 };
 function nutriSheet() {
   const n = state.nutri || {}, kg = kgNow();
@@ -998,7 +999,7 @@ V.legal = () => {
   <h2>Para qué los usamos</h2>
   <p>Solo para que la app funcione: mostrarte tu progreso, sincronizar tus dispositivos y armar la Arena. No vendemos ni cedemos tus datos a terceros.</p>
   <h2>Tus derechos</h2>
-  <ul><li><b>Acceder y llevarte tus datos:</b> Ajustes → Respaldo → Exportar JSON.</li>
+  <ul><li><b>Acceder y llevarte tus datos:</b> Ajustes → Respaldo → Descargar respaldo.</li>
   <li><b>Corregirlos:</b> desde la app podés editar o borrar cualquier registro.</li>
   <li><b>Borrarlos:</b> Ajustes → Zona de peligro → Borrar todo elimina tus registros del dispositivo y de tu cuenta. Para eliminar también la cuenta y tu perfil de la Arena, escribí a ${contact}.</li></ul>
   <p>En Argentina, la Agencia de Acceso a la Información Pública es el órgano de control de la Ley 25.326 de Protección de Datos Personales; podés presentar un reclamo ante ella.</p>

@@ -5,7 +5,7 @@ App web instalable (PWA) de entrenamiento con estética de imperio romano: rutin
 ## Qué incluye
 - **Rutina**: días de la semana, catálogo de ejercicios por grupo muscular (+ ejercicios propios); cada serie tiene sus propias **repeticiones y peso** (por ejemplo 12 × 60 kg, 10 × 70 kg, 8 × 80 kg).
 - **Entrenar**: registro en vivo serie a serie; cada serie muestra su **meta** y la **marca de la vez anterior**, y vos registrás lo que realmente hiciste. Si superás la meta de una serie (más peso, o el mismo peso con más repeticiones), la meta de tu rutina **sube sola**; nunca baja sola, así se conserva tu máximo. Temporizador de descanso y detección de récords (PR).
-- **Progreso**: peso máximo, repeticiones con ese peso y 1RM estimado por ejercicio, volumen, medidas corporales, constancia semanal.
+- **Progreso**: peso máximo por sesión y repeticiones con ese peso en cada ejercicio, medidas corporales y constancia semanal (gimnasio, correr, caminata y fútbol).
 - **Correr**: cada carrera se registra a mano con tres datos: **kilómetros, duración y ritmo promedio por km**. Gráficos de km por semana y de ritmo. Es igual en Android y iPhone.
 - **Metas**: fuerza, cuerpo, running y constancia, con barra de progreso y estado (en ritmo / atrasada / cumplida).
 - **Arena**: cada persona tiene su propia cuenta y sus datos privados; la Arena muestra un duelo cara a cara (gloria, sesiones, km, récords, constancia, campañas), gráficos semanales, las últimas carreras, caminatas y partidos del rival (kilómetros, duración y ritmo; distancia y ritmo; goles y minutos), cargas máximas en común y una clasificación.
@@ -21,7 +21,7 @@ python3 -m http.server 8000   # y abrí http://localhost:8000
 ## Publicar como app instalable (GitHub Pages)
 1. Mergeá esta rama a `main`.
 2. En GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`**.
-3. Abrí `https://<tu-usuario>.github.io/Imperium-Gladiador/` en el celular y elegí **Instalar app / Agregar a pantalla de inicio**.
+3. Abrí `https://<tu-usuario>.github.io/El-Increible-Hulk/` en el celular y elegí **Instalar app / Agregar a pantalla de inicio**.
 
 ## Activar cuenta y sincronización (Supabase)
 1. Creá un proyecto gratis en https://supabase.com.
