@@ -567,3 +567,10 @@ button.btn-gold, .btn-gold, .btn-sm, .btn-ghost { border-radius: 999px; }
 .food-opt:focus-visible { outline: 2px solid var(--accent); }
 .chips.wrap { flex-wrap: wrap; }
 @media (max-width: 360px) { .food-sum { flex-direction: column; align-items: stretch; } .kring { margin: 0 auto; } }
+
+/* Gloria sumada por cada actividad */
+.gl { color: var(--accent); font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.glory-box { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; margin: 0 0 12px; border: 1px solid rgba(255,92,34,.4); border-radius: 14px; background: rgba(255,92,34,.07); }
+.glory-box b { font-family: var(--disp); font-stretch: 62%; font-weight: 850; font-size: 30px; line-height: 1; color: var(--accent); flex: none; }
+.glory-box span { font-size: 13px; color: var(--g4); line-height: 1.4; }
+.victory p .gl { font-weight: 700; }

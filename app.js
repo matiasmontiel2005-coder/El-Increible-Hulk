@@ -239,6 +239,7 @@ function sanitizeState(raw) {
     const id = SAN.id(g?.id), start = SAN.date(g?.start), deadline = SAN.date(g?.deadline);
     const type = ['strength', 'body', 'run', 'habit'].includes(g?.type) ? g.type : null; if (!id || !type || !start || !deadline) return null;
     const o = { id, type, start, deadline, title: SAN.str(g.title, 60) };
+    const done = SAN.date(g.doneAt); if (done) o.doneAt = done;
     if (type === 'strength') { o.exId = SAN.id(g.exId); o.target = SAN.range(g.target, 0.1, 10000); o.base = SAN.num(g.base, 0, 10000, 0); if (!o.exId || o.target == null) return null; }
     else if (type === 'body') { o.measure = (typeof g.measure === 'string' && Object.hasOwn(MEASURES, g.measure)) ? g.measure : null; o.target = SAN.range(g.target, 0, 10000); o.base = SAN.range(g.base, 0, 10000); if (!o.measure || o.target == null || o.base == null) return null; }
     else if (type === 'run') { o.mode = ['total', 'longest', 'time'].includes(g.mode) ? g.mode : null; o.target = SAN.range(g.target, 0.01, 100000); if (!o.mode || o.target == null) return null; if (o.mode === 'time') { o.km = SAN.range(g.km, 0.1, 1000); if (o.km == null) return null; } }
@@ -313,23 +314,38 @@ function prevSet(le, i) {
   return le.sets.every(q => q.n == null) ? (le.sets[i] || null) : null;
 }
 
-function countPRs() {
-  const max = {}; let n = 0;
-  for (const s of gameSessions().slice().sort((a, b) => a.date.localeCompare(b.date) || (a.start || 0) - (b.start || 0))) for (const e of s.entries) {
-    const w = Math.max(0, ...e.sets.filter(x => x.done && x.w).map(x => x.w));
-    if (!w) continue;
-    if (max[e.exId] != null && w > max[e.exId]) n++;
-    max[e.exId] = Math.max(max[e.exId] || 0, w);
+// Gloria de cada entrenamiento de gimnasio, en orden cronológico (un récord es superar tu mejor peso anterior).
+// La suma de todas las actividades da la gloria total: xpInfo usa estas mismas funciones.
+function sessionGlory() {
+  const max = {}, out = new Map();
+  for (const s of gameSessions().slice().sort((a, b) => a.date.localeCompare(b.date) || (a.start || 0) - (b.start || 0))) {
+    let pr = 0, sets = 0; const prs = [];
+    for (const e of s.entries) {
+      sets += e.sets.filter(x => x.done).length;
+      const w = Math.max(0, ...e.sets.filter(x => x.done && x.w).map(x => x.w));
+      if (!w) continue;
+      if (max[e.exId] != null && w > max[e.exId]) { pr++; prs.push(e.exId); }
+      max[e.exId] = Math.max(max[e.exId] || 0, w);
+    }
+    out.set(s.id, { sets, pr, prs, total: XP.sesion + sets * XP.serie + pr * XP.record });
   }
-  return n;
+  return out;
 }
+function countPRs() { let n = 0; for (const g of sessionGlory().values()) n += g.pr; return n; }
+const runGlory = r => (r.km || 0) * XP.km, walkGlory = w => (w.km || 0) * XP.caminata, matchGlory = m => XP.partido + (m.goals || 0) * XP.gol;
+const fmtG = n => '+' + fmtN(n, 1);
+const sessPRs = (s, sg = sessionGlory()) => sg.get(s.id)?.prs || s.prs || [];
+const gTag = n => `<span class="gl">${fmtG(n)} gloria</span>`;
+// Una campaña de cuerpo cumplida queda cumplida (y conserva su gloria) aunque después la medida vuelva atrás.
+// Las demás (fuerza, running, constancia) no retroceden solas: solo si borrás el registro que las cumplió.
+function latchGoals() { let ch = false; for (const g of state.goals) if (g.type === 'body' && !g.doneAt && goalProgress(g).pct >= 1) { g.doneAt = today(); ch = true; } if (ch) save(); }
 function trainingDates() { return new Set([...gameSessions().map(s => s.date), ...state.runs.map(r => r.date), ...state.matches.map(m => m.date), ...state.walks.map(w => w.date)]); }
 function sessionsInWeek(ws) { return state.sessions.filter(s => s.date >= ws && s.date <= addDays(ws, 6)); }
 
 function xpInfo() {
-  const gs = gameSessions(), sets = gs.reduce((a, s) => a + s.entries.reduce((b, e) => b + e.sets.filter(x => x.done).length, 0), 0);
+  const gs = [...sessionGlory().values()], sets = gs.reduce((a, g) => a + g.sets, 0);
   const km = state.runs.reduce((a, r) => a + (r.km || 0), 0);
-  const goalsDone = state.goals.filter(g => goalProgress(g).pct >= 1).length;
+  const goalsDone = state.goals.filter(g => g.doneAt || goalProgress(g).pct >= 1).length;
   const prs = countPRs();
   const goals = state.matches.reduce((a, m) => a + m.goals, 0);
   const walkKm = state.walks.reduce((a, w) => a + w.km, 0);
@@ -372,6 +388,7 @@ function goalProgress(g) {
     txt = `${cur} / ${target} entrenos · esta semana ${thisWeek}/${g.perWeek}`;
   }
   pct = clamp(pct);
+  if (g.doneAt && pct < 1) { pct = 1; txt += ` · cumplida el ${fmtD(g.doneAt)}`; }
   const total = Math.max(1, diffDays(g.start, g.deadline));
   const elapsed = clamp(diffDays(g.start, t) / total);
   const left = diffDays(t, g.deadline);
@@ -627,7 +644,7 @@ V.entrenar = () => state.active ? liveView() : startView();
 function startView() {
   const d = ui.startDay ?? dow(today());
   const opts = DAYS.map((n, i) => `<option value="${i}" ${i === d ? 'selected' : ''}>${n}${state.routine[i]?.name ? ' — ' + esc(state.routine[i].name) : ''}${state.routine[i]?.items?.length ? '' : ' (vacío)'}</option>`).join('');
-  const all = sessionsSorted().reverse(), recent = all.slice(0, ui.histN || 6);
+  const all = sessionsSorted().reverse(), recent = all.slice(0, ui.histN || 6), sg = sessionGlory();
   return `
   ${ph('Al coliseo', 'Entrenar')}<p class="sub">Registrá cada serie en vivo, con descanso cronometrado.</p>
   <div class="card gold">
@@ -641,8 +658,8 @@ function startView() {
     const sets = s.entries.reduce((a, e) => a + e.sets.length, 0);
     const vol = s.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0);
     return `<div class="list-item hist"><button class="hist-main" data-act="sess-view" data-id="${s.id}"><span class="hist-date"><b>${+s.date.slice(8)}</b>${MES[+s.date.slice(5, 7) - 1]}</span>
-      <span class="grow"><span class="hist-t">${esc(s.name)}${s.prs?.length ? `<span class="pr">${s.prs.length} PR</span>` : ''}</span>
-      <span class="hist-m">${pl(sets, 'serie', 'series')} · ${fmtN(Math.round(vol))} kg${s.dur ? ' · ' + s.dur + ' min' : ''}</span></span></button>
+      <span class="grow"><span class="hist-t">${esc(s.name)}${sessPRs(s, sg).length ? `<span class="pr">${sessPRs(s, sg).length} PR</span>` : ''}</span>
+      <span class="hist-m">${pl(sets, 'serie', 'series')} · ${fmtN(Math.round(vol))} kg${s.dur ? ' · ' + s.dur + ' min' : ''}${sg.has(s.id) ? ' · ' + gTag(sg.get(s.id).total) : ''}</span></span></button>
       <button class="btn-sm" data-act="sess-reopen" data-id="${s.id}" aria-label="Reabrir y editar ${esc(s.name)}">Editar</button></div>`;
   }).join('')}${all.length > recent.length ? `<button class="btn-block btn-ghost" style="margin-top:12px" data-act="hist-more">Ver ${Math.min(all.length - recent.length, 20)} más</button>` : ''}</div>` : `<div class="card empty"><b>Todavía no hay entrenamientos</b>Cuando termines el primero, aparece acá con sus series y su volumen.</div>`}`;
 }
@@ -712,11 +729,11 @@ V.progreso = () => {
 };
 // Tarjeta de victoria al terminar un entrenamiento: resumen grande y botón para compartir.
 function victoryCard(s) {
-  const sets = s.entries.reduce((a, e) => a + e.sets.length, 0), vol = s.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0);
+  const sets = s.entries.reduce((a, e) => a + e.sets.length, 0), vol = s.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0), g = sessionGlory().get(s.id);
   return `<section class="victory share-cta"><img class="victory-img" src="img/joven.webp" alt="" width="720" height="960">
     <button class="btn-ghost icon-btn victory-x" data-act="share-dismiss" aria-label="Cerrar aviso">✕</button>
-    <div class="victory-in"><span class="pill">Entrenamiento terminado</span><h2 class="hoy-t">Victoria</h2><p>${esc(s.name)}</p>
-    <div class="victory-n"><div><b>${sets}</b><span>series</span></div><div><b>${fmtN(Math.round(vol))}</b><span>kg movidos</span></div><div><b>${s.prs?.length || 0}</b><span>récords</span></div></div>
+    <div class="victory-in"><span class="pill">Entrenamiento terminado</span><h2 class="hoy-t">Victoria</h2><p>${esc(s.name)}${g ? ` · <b class="gl">${fmtG(g.total)} de gloria</b>` : ''}</p>
+    <div class="victory-n"><div><b>${sets}</b><span>series</span></div><div><b>${fmtN(Math.round(vol))}</b><span>kg movidos</span></div><div><b>${g ? g.pr : (s.prs?.length || 0)}</b><span>récords</span></div></div>
     <button class="btn-primary" data-act="share-open" data-id="${s.id}">Compartir</button></div></section>`;
 }
 V.prog_fuerza = () => {
@@ -838,7 +855,7 @@ function walkView() {
   <button class="btn-primary btn-block" data-act="walk-new" style="margin-bottom:12px">+ Registrar caminata</button>
   <div class="card statgrid g3"><div class="stat"><b>${fmtN(km)}</b><span>Km (30 días)</span></div><div class="stat"><b>${m.length}</b><span>Caminatas</span></div><div class="stat"><b>${pace ? fmtTime(pace) : '–'}</b><span>Ritmo medio</span></div></div>
   ${ws.length ? `<div class="card"><h3>Kilómetros caminados por semana</h3><p class="chart-note">Últimas 12 semanas.</p><div class="chart-box sm"><canvas id="chw"></canvas></div></div>
-  <div class="card">${ws.slice(0, 50).map(w => `<div class="list-item" style="align-items:flex-start"><div class="grow"><div class="muted small" style="margin-bottom:6px">${fmtD(w.date)}</div>${walk2(w)}</div>
+  <div class="card">${ws.slice(0, 50).map(w => `<div class="list-item" style="align-items:flex-start"><div class="grow"><div class="muted small" style="margin-bottom:6px">${fmtD(w.date)} · ${gTag(walkGlory(w))}</div>${walk2(w)}</div>
     <button class="btn-sm icon-btn btn-danger" data-act="walk-del" data-id="${w.id}" aria-label="Eliminar caminata">✕</button></div>`).join('')}</div>` : `<div class="card empty"><b>Sin caminatas registradas</b>Tocá “Registrar caminata” para cargar la primera.</div>`}`;
 }
 function futbolView() {
@@ -848,7 +865,7 @@ function futbolView() {
   <button class="btn-primary btn-block" data-act="match-new" style="margin-bottom:12px">+ Registrar partido</button>
   <div class="card statgrid g3"><div class="stat"><b>${ms.length}</b><span>Partidos</span></div><div class="stat"><b>${goals}</b><span>Goles</span></div><div class="stat"><b>${mins}</b><span>Minutos</span></div></div>
   ${ms.length ? `<div class="card"><h3>Goles por partido</h3><p class="chart-note">Tus últimos 15 partidos.</p><div class="chart-box sm"><canvas id="chf"></canvas></div><p class="hint" style="margin-bottom:0">Promedio: ${fmtN(goals / ms.length)} por partido · ${fmtN(goals / mins * 90)} cada 90 min</p></div>
-  <div class="card">${ms.slice(0, 50).map(m => `<div class="list-item"><div class="grow"><b>${m.goals} ${m.goals === 1 ? 'gol' : 'goles'}</b><div class="muted small">${fmtD(m.date)} · ${fmtMin(m.min)} jugados</div></div>
+  <div class="card">${ms.slice(0, 50).map(m => `<div class="list-item"><div class="grow"><b>${m.goals} ${m.goals === 1 ? 'gol' : 'goles'}</b><div class="muted small">${fmtD(m.date)} · ${fmtMin(m.min)} jugados · ${gTag(matchGlory(m))}</div></div>
     <button class="btn-sm icon-btn btn-danger" data-act="match-del" data-id="${m.id}" aria-label="Eliminar partido">✕</button></div>`).join('')}</div>` : `<div class="card empty"><b>Sin partidos registrados</b>Tocá “Registrar partido” para cargar el primero.</div>`}`;
 }
 function runView() {
@@ -860,7 +877,7 @@ function runView() {
   <div class="card statgrid g3"><div class="stat"><b>${fmtN(km)}</b><span>Km (30 días)</span></div><div class="stat"><b>${m.length}</b><span>Salidas</span></div><div class="stat"><b>${paceW ? fmtTime(paceW) : '–'}</b><span>Ritmo medio</span></div></div>
   ${runs.length ? `<div class="card"><h3>Kilómetros por semana</h3><p class="chart-note">Últimas 12 semanas.</p><div class="chart-box sm"><canvas id="ch1"></canvas></div></div>
   <div class="card"><h3>Ritmo por salida</h3><p class="chart-note">Minutos por kilómetro. Más arriba es más rápido.</p><div class="chart-box sm"><canvas id="ch2"></canvas></div></div>` : ''}
-  ${runs.length ? `<div class="card">${runs.slice(0, 30).map(r => `<div class="list-item" style="align-items:flex-start"><div class="grow"><div class="muted small" style="margin-bottom:6px">${fmtD(r.date)}</div>${run3(r)}</div>
+  ${runs.length ? `<div class="card">${runs.slice(0, 30).map(r => `<div class="list-item" style="align-items:flex-start"><div class="grow"><div class="muted small" style="margin-bottom:6px">${fmtD(r.date)} · ${gTag(runGlory(r))}</div>${run3(r)}</div>
     <button class="btn-sm icon-btn btn-danger" data-act="run-del" data-id="${r.id}">✕</button></div>`).join('')}</div>` : `<div class="card empty"><b>Sin carreras registradas</b>Tocá “Registrar carrera” para cargar la primera.</div>`}`;
 }
 function afterCorrer() {
@@ -1169,6 +1186,7 @@ function needAuth() { return sb && !user && !localStorage.getItem(LS_LOCAL); }
 
 function render(keepScroll = false) {
   const y = window.scrollY;
+  latchGoals();
   const r = route();
   const tabIdx = k => TABS.findIndex(t => t[0] === k);
   const target = V[r] && !r.startsWith('prog_') ? r : 'foro';
@@ -1257,7 +1275,8 @@ async function finishSession() {
   state.active = null; stopRest(); save();
   location.hash = '#/progreso'; ui.progTab = 'fuerza'; if (entries[0]) ui.exId = entries[0].exId;
   render();
-  const msg = a.edit ? 'Entrenamiento actualizado.' : prs.length ? `¡Nuevo récord en ${prs.map(exName).join(', ')}!` : 'Entrenamiento registrado. Si lo cerraste sin querer, reabrilo desde Entrenar → Historial.';
+  const gl = sessionGlory().get(a.id), glt = gl ? ` ${fmtG(gl.total)} de gloria.` : '';
+  const msg = (a.edit ? 'Entrenamiento actualizado.' : prs.length ? `¡Nuevo récord en ${prs.map(exName).join(', ')}!` : 'Entrenamiento registrado. Si lo cerraste sin querer, reabrilo desde Entrenar → Historial.') + glt;
   if (!a.edit) ui.justDone = a.id;
   toast(subidas ? `${msg} Subieron las metas de ${subidas} serie${subidas === 1 ? '' : 's'} en tu rutina.` : msg, 5200);
 }
@@ -1290,7 +1309,7 @@ async function shareCard(s) {
   rows.forEach(e => {
     const b = e.sets.reduce((m, x) => (x.w || 0) > (m.w || 0) || ((x.w || 0) === (m.w || 0) && (x.r || 0) > (m.r || 0)) ? x : m, e.sets[0]);
     y += 78; g.strokeStyle = '#262626'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y - 52); g.lineTo(W - P, y - 52); g.stroke();
-    const pr = s.prs?.includes(e.exId), right = `${fmtN(b.w || 0)} kg × ${b.r || 0}`;
+    const pr = sessPRs(s).includes(e.exId), right = `${fmtN(b.w || 0)} kg × ${b.r || 0}`;
     g.font = 'condensed ' + F(650, 44); const rw = g.measureText(right).width; g.fillStyle = '#FFFFFF'; g.fillText(right, W - P - rw, y);
     let lx = P; g.font = F(500, 34); const maxN = W - 2 * P - rw - (pr ? 120 : 30);
     g.fillStyle = '#E6E6E6'; const nm = fit(exName(e.exId), maxN); g.fillText(nm, lx, y);
@@ -1448,8 +1467,10 @@ const ACTIONS = {
   },
   'sess-view': el => {
     const s = state.sessions.find(x => x.id === el.dataset.id); if (!s) return;
+    const g = sessionGlory().get(s.id);
     openModal(`<h2 style="margin-top:0">${esc(s.name)}</h2><p class="sub">${fmtD(s.date)}${s.dur ? ' · ' + s.dur + ' min' : ''}</p>
-      ${s.entries.map(e => `<div class="list-item"><div class="grow"><b>${esc(exName(e.exId))}</b>${s.prs?.includes(e.exId) ? '<span class="pr">PR</span>' : ''}<div class="muted small">${e.sets.map(x => `${fmtN(x.w)}kg×${x.r}`).join(' · ')}</div></div></div>`).join('')}
+      ${g ? `<div class="glory-box"><b>${fmtG(g.total)}</b><span>de gloria: ${fmtG(XP.sesion)} por entrenar · ${fmtG(g.sets * XP.serie)} por ${pl(g.sets, 'serie', 'series')}${g.pr ? ` · ${fmtG(g.pr * XP.record)} por ${pl(g.pr, 'récord', 'récords')}` : ''}</span></div>` : ''}
+      ${s.entries.map(e => `<div class="list-item"><div class="grow"><b>${esc(exName(e.exId))}</b>${(g?.prs || s.prs || []).includes(e.exId) ? '<span class="pr">PR</span>' : ''}<div class="muted small">${e.sets.map(x => `${fmtN(x.w)}kg×${x.r}`).join(' · ')}</div></div></div>`).join('')}
       <button class="btn-primary btn-block" style="margin-top:12px" data-act="share-open" data-id="${s.id}">Compartir como imagen</button>
       <button class="btn-block" style="margin-top:8px" data-act="sess-reopen" data-id="${s.id}">Reabrir y editar</button>
       <div class="row" style="margin-top:8px"><button class="btn-ghost grow" data-act="modal-close">Cerrar</button><button class="btn-danger grow" data-act="sess-del" data-id="${s.id}">Eliminar</button></div>`);
@@ -1477,7 +1498,7 @@ const ACTIONS = {
     if (!(km > 0) || !(pace > 0)) return toast('Completá la distancia y el ritmo promedio');
     if (km > 100 || pace < 1 || pace >= 60 || ps > 59) return toast('Revisá los valores: parecen incorrectos');
     state.walks.push({ id: uid(), date: SAN.date(mv('w_d')) || today(), km, pace: Math.round(pace * 1000) / 1000 });
-    save(); closeModal(); toast('Caminata registrada'); render(true);
+    save(); closeModal(); toast(`Caminata registrada · ${fmtG(walkGlory({ km }))} de gloria`); render(true);
   },
   'walk-del': el => { if (confirm('¿Eliminar esta caminata?')) { state.walks = state.walks.filter(w => w.id !== el.dataset.id); save(); render(true); } },
   'match-new': () => openModal(`<h2 style="margin-top:0">Registrar partido</h2>
@@ -1489,7 +1510,7 @@ const ACTIONS = {
     const g = mv('m_g'), m = mv('m_m'), goals = SAN.range(g === '' ? NaN : g, 0, 99), min = SAN.range(m === '' ? NaN : m, 1, 300);
     if (goals == null || min == null || !Number.isInteger(goals) || !Number.isInteger(min)) return toast('Completá goles (0 a 99) y minutos jugados (1 a 300)');
     state.matches.push({ id: uid(), date: SAN.date(mv('m_d')) || today(), goals, min });
-    save(); closeModal(); toast('Partido registrado'); render(true);
+    save(); closeModal(); toast(`Partido registrado · ${fmtG(matchGlory({ goals }))} de gloria`); render(true);
   },
   'match-del': el => { if (confirm('¿Eliminar este partido?')) { state.matches = state.matches.filter(m => m.id !== el.dataset.id); save(); render(true); } },
   ptab: el => { ui.progTab = el.dataset.t; render(true); },
@@ -1531,7 +1552,7 @@ const ACTIONS = {
     if (!(km > 0) || !(min > 0) || !(pace > 0)) return toast('Completá los 3 datos: kilómetros, duración y ritmo');
     if (km >= 400 || min >= 2000 || pace >= 60 || (num(mv('r_s')) || 0) > 59 || (num(mv('r_ps')) || 0) > 59) return toast('Revisá los valores: parecen incorrectos');
     state.runs.push({ id: uid(), date: SAN.date(mv('r_d')) || today(), km, min: Math.round(min * 100) / 100, pace: Math.round(pace * 1000) / 1000, source: 'manual' });
-    save(); closeModal(); toast('Carrera registrada'); render(true);
+    save(); closeModal(); toast(`Carrera registrada · ${fmtG(runGlory({ km }))} de gloria`); render(true);
   },
   'run-del': el => { if (confirm('¿Eliminar esta carrera?')) { state.runs = state.runs.filter(r => r.id !== el.dataset.id); save(); render(true); } },
   'sync-now': async () => { setSyncBadge('pend'); await pushRemote(); toast(ui.sync === 'ok' ? 'Sincronizado' : 'No se pudo sincronizar'); },
