@@ -1300,41 +1300,37 @@ async function shareCard(s) {
   const d = pd(s.date).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
   const hm = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
   const when = d.charAt(0).toUpperCase() + d.slice(1) + (s.start > 1e12 && s.dur ? ` · ${hm(s.start)} a ${hm(s.start + s.dur * 60000)}` : '');
-  g.fillStyle = '#A1A1A1'; g.font = F(500, 32); g.fillText(fit(when, W - 2 * P), P, 270);
-  // Título: achica la letra hasta que entre (mínimo 52 px) y recién ahí recorta.
-  let ts = 76; g.font = F(700, ts, 'Cinzel'); while (ts > 52 && g.measureText(s.name).width > W - 2 * P) { ts -= 4; g.font = F(700, ts, 'Cinzel'); }
-  g.fillStyle = '#FFFFFF'; g.fillText(fit(s.name, W - 2 * P), P, 360);
+  g.fillStyle = '#A1A1A1'; g.font = F(500, 32); g.fillText(fit(when, W - 2 * P), P, 260);
   // Cuatro datos: duración, series, kilos levantados y gloria sumada.
   const sets = s.entries.reduce((a, e) => a + e.sets.length, 0), vol = s.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0);
   const gl = sessionGlory().get(s.id);
   const stats = [[s.dur ? fmtMin(s.dur) : '—', 'Duración'], [String(sets), 'Series'], [vol >= 1000 ? fmtN(vol / 1000) + ' t' : fmtN(Math.round(vol)) + ' kg', 'Levantado'], [gl ? fmtG(gl.total) : '—', 'Gloria', true]];
-  const gap = 16, cw = (W - 2 * P - gap * 3) / 4, ty = 410, th = 150;
+  const gap = 16, cw = (W - 2 * P - gap * 3) / 4, ty = 320, th = 150;
   stats.forEach(([v, l, hot], i) => { const x = P + i * (cw + gap);
     g.fillStyle = hot ? 'rgba(255,92,34,.14)' : '#1b1b1b'; g.beginPath(); g.roundRect(x, ty, cw, th, 24); g.fill();
     if (hot) { g.strokeStyle = 'rgba(255,92,34,.6)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x + 1, ty + 1, cw - 2, th - 2, 23); g.stroke(); }
     let fs = 54; g.font = 'condensed ' + F(650, fs); while (fs > 34 && g.measureText(v).width > cw - 40) { fs -= 2; g.font = 'condensed ' + F(650, fs); }
     g.fillStyle = hot ? '#FF5C22' : '#FFFFFF'; g.fillText(fit(v, cw - 40), x + 22, ty + 82);
     g.fillStyle = '#A1A1A1'; g.font = F(500, 24); g.fillText(l, x + 22, ty + 122); });
-  // Ejercicios: solo los que entran sin pisar el pie; el resto se resume en una línea.
-  const footTop = H - 190, rowH = 76, prs = sessPRs(s);
-  let y = 636; g.fillStyle = '#F2F2F2'; g.font = F(650, 32); g.fillText('Mejor serie de cada ejercicio', P, y);
-  y += 28;
-  const fitRows = Math.floor((footTop - y) / rowH), extra = s.entries.length > fitRows;
-  const rows = s.entries.slice(0, extra ? fitRows - 1 : fitRows);
-  rows.forEach(e => {
+  // Todos los ejercicios: las filas se achican para que entren; con muchos, en dos columnas.
+  const footTop = H - 170, prs = sessPRs(s), list = s.entries;
+  let y = 548; g.fillStyle = '#F2F2F2'; g.font = F(650, 32); g.fillText(`Mejor serie de cada ejercicio (${list.length})`, P, y);
+  y += 24;
+  const avail = footTop - y, cols = list.length > 8 ? 2 : 1, perCol = Math.ceil(list.length / cols);
+  const rowH = Math.min(78, avail / Math.max(1, perCol)), colGap = 40, colW = (W - 2 * P - colGap * (cols - 1)) / cols;
+  const nf = Math.max(18, Math.min(32, rowH * 0.42 * (cols === 2 ? 0.85 : 1))), vf = Math.max(22, Math.min(42, rowH * 0.56 * (cols === 2 ? 0.85 : 1)));
+  list.forEach((e, i) => {
+    const col = Math.floor(i / perCol), x0 = P + col * (colW + colGap), top = y + (i % perCol) * rowH, base = top + rowH * 0.5 + nf * 0.36;
     const b = e.sets.reduce((m, x) => (x.w || 0) > (m.w || 0) || ((x.w || 0) === (m.w || 0) && (x.r || 0) > (m.r || 0)) ? x : m, e.sets[0]);
-    g.strokeStyle = '#262626'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke();
-    const base = y + 50, pr = prs.includes(e.exId), right = (b.w ? `${fmtN(b.w)} kg × ` : '') + `${b.r || 0}`;
-    g.font = 'condensed ' + F(650, 42); const rw = g.measureText(right).width; g.fillStyle = '#FFFFFF'; g.fillText(right, W - P - rw, base);
-    g.font = F(500, 32); const maxN = W - 2 * P - rw - (pr ? 120 : 36);
-    g.fillStyle = '#E6E6E6'; const nm = fit(exName(e.exId), maxN); g.fillText(nm, P, base);
-    if (pr) { const lx = P + g.measureText(nm).width + 16; g.fillStyle = '#FF5C22'; g.beginPath(); g.roundRect(lx, base - 30, 70, 38, 10); g.fill(); g.fillStyle = '#111111'; g.font = F(700, 22); g.fillText('PR', lx + 20, base - 4); }
-    y += rowH;
+    g.strokeStyle = '#262626'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0 + colW, top); g.stroke();
+    const pr = prs.includes(e.exId), right = (b.w ? `${fmtN(b.w)} kg × ` : '') + `${b.r || 0}`;
+    g.font = 'condensed ' + F(650, vf); const rw = g.measureText(right).width; g.fillStyle = '#FFFFFF'; g.fillText(right, x0 + colW - rw, base + (vf - nf) * 0.3);
+    g.font = F(500, nf); const pw = pr ? nf * 2.2 + 14 : 0, maxN = colW - rw - pw - 24;
+    g.fillStyle = '#E6E6E6'; const nm = fit(exName(e.exId), maxN); g.fillText(nm, x0, base);
+    if (pr) { const lx = x0 + g.measureText(nm).width + 12, bh = nf * 1.15; g.fillStyle = '#FF5C22'; g.beginPath(); g.roundRect(lx, base - nf * 0.9, nf * 2.2, bh, 8); g.fill(); g.fillStyle = '#111111'; g.font = F(700, nf * 0.7); g.fillText('PR', lx + nf * 0.55, base - nf * 0.12); }
   });
-  if (extra) { const n = s.entries.length - rows.length; g.strokeStyle = '#262626'; g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke();
-    g.fillStyle = '#8A8A8A'; g.font = F(500, 28); g.fillText(`y ${n} ejercicio${n === 1 ? '' : 's'} más`, P, y + 48); }
   // Pie: separado del resto, con rango, nombre y marca.
-  g.strokeStyle = '#2a2a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, footTop + 40); g.lineTo(W - P, footTop + 40); g.stroke();
+  g.strokeStyle = '#2a2a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, footTop + 14); g.lineTo(W - P, footTop + 14); g.stroke();
   const x = xpInfo(), fy = H - 80;
   g.fillStyle = '#FF5C22'; g.font = F(700, 60, 'Cinzel'); g.fillText(x.roman, P, fy + 4);
   const rx = P + g.measureText(x.roman).width + 22;
