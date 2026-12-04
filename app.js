@@ -265,6 +265,8 @@ function cleanStats(s) {
   }
   return { rank: SAN.str(s.rank, 20), tier: SAN.str(s.tier, 6), xp: n(s.xp), prs: n(s.prs, 1e5), streak: n(s.streak, 1e4), sessions30: n(s.sessions30, 1e3), km30: n(s.km30, 1e5),
     goalsDone: n(s.goalsDone, 1e4), matches30: n(s.matches30, 1e3), goals30: n(s.goals30, 1e4), walkKm30: n(s.walkKm30, 1e5), weeks: a8(s.weeks), wkm: a8(s.wkm), lifts,
+    walks30: n(s.walks30, 1e3), tot: { sess: n(s.tot?.sess, 1e5), runs: n(s.tot?.runs, 1e5), walks: n(s.tot?.walks, 1e5), matches: n(s.tot?.matches, 1e5) },
+    sess: SAN.arr(s.sess, 10).map(cleanSess).filter(Boolean),
     runs: SAN.arr(s.runs, 10).map(cleanRun).filter(Boolean), matches: SAN.arr(s.matches, 10).map(cleanMatch).filter(Boolean), walks: SAN.arr(s.walks, 10).map(cleanWalk).filter(Boolean) };
 }
 
@@ -500,6 +502,14 @@ function cleanRun(r) {
   return { km, min, pace, date };
 }
 
+// Entrenamiento de gimnasio de otra persona: nombre, series, gloria y ejercicios (todo acotado).
+function cleanSess(x) {
+  if (!x || typeof x !== 'object') return null;
+  const date = SAN.date(x.date), name = SAN.str(x.name, 40).trim(), glory = SAN.num(x.glory, 0, 1e4);
+  if (!date || !name || glory == null) return null;
+  return { date, name, glory: Math.round(glory * 10) / 10, sets: Math.round(SAN.num(x.sets, 0, 999, 0)), dur: Math.round(SAN.num(x.dur, 0, 1440, 0)), pr: Math.round(SAN.num(x.pr, 0, 99, 0)),
+    ex: SAN.arr(x.ex, 12).map(e => SAN.str(e, 40).trim()).filter(Boolean) };
+}
 function cleanWalk(w) {
   if (!w || typeof w !== 'object') return null;
   const km = Number(w.km), pace = Number(w.pace), date = String(w.date || '');
@@ -908,7 +918,7 @@ V.ajustes = () => `
       : `<p class="muted small">Estás usando la app sin cuenta: tus datos viven solo en este dispositivo.</p><button class="btn-primary" data-act="goto-auth">Iniciar sesión / crear cuenta</button>`)
       : `<p class="muted small" id="syncBadge">${syncText()}. Tus datos se guardan solo en este dispositivo. Descargá un respaldo de vez en cuando para no perderlos.</p>`}
   </div>
-  ${sb && user ? `<div class="card"><h3>Arena</h3><p class="muted small">Tu nombre y un resumen (gloria, sesiones, km, récords, cargas máximas y tus últimas carreras con kilómetros, duración y ritmo) quedan visibles para otros gladiadores. Tu peso corporal, medidas, rutina y notas nunca se comparten.</p>
+  ${sb && user ? `<div class="card"><h3>Arena</h3><p class="muted small">Tu nombre y un resumen (gloria, sesiones, km, récords, cargas máximas, tus últimos entrenamientos de gimnasio y tus últimas carreras, caminatas y partidos, con la gloria de cada uno) quedan visibles para otros gladiadores. Tu peso corporal, medidas, rutina y notas nunca se comparten.</p>
     <label>Nombre de gladiador</label><input data-in="pname" maxlength="24" value="${esc(profileName())}">
     <label class="switch"><input type="checkbox" data-in="pshare" ${state.profile?.share !== false ? 'checked' : ''}> Compartir mi progreso con otros</label></div>` : ''}
   <div class="card"><h3>Descanso entre series</h3><label for="restsec">Segundos</label><input id="restsec" type="number" inputmode="numeric" min="10" max="600" step="5" data-in="rest" value="${state.settings.rest}"></div>
@@ -1012,7 +1022,7 @@ V.legal = () => {
   <h2>Dónde se guardan</h2>
   <p>Primero en tu dispositivo. Si usás una cuenta, también en una base de datos de Supabase, donde cada fila está protegida para que solo vos puedas leerla y modificarla. Si usás la app sin cuenta, los datos no salen de tu dispositivo.</p>
   <h2>Qué ven otras personas</h2>
-  <p>Si tenés activado “Compartir mi progreso”, quienes estén en tu mismo grupo (o en la Arena abierta, si no estás en un grupo) ven un resumen: tu nombre, rango y gloria, sesiones y kilómetros de los últimos 30 días, récords, constancia, campañas cumplidas, tu carga máxima por ejercicio y tus últimas 10 carreras, caminatas y partidos. <b>Nunca</b> se comparten tu email, tu peso corporal, tus medidas ni tu rutina. Podés dejar de compartir en Ajustes cuando quieras.</p>
+  <p>Si tenés activado “Compartir mi progreso”, quienes estén en tu mismo grupo (o en la Arena abierta, si no estás en un grupo) ven un resumen: tu nombre, rango y gloria, sesiones y kilómetros de los últimos 30 días, récords, constancia, campañas cumplidas, tu carga máxima por ejercicio, tus últimos 10 entrenamientos de gimnasio (nombre, fecha, series, gloria y nombres de los ejercicios) y tus últimas 10 carreras, caminatas y partidos, con la gloria de cada uno. <b>Nunca</b> se comparten tu email, tu peso corporal, tus medidas ni tu rutina. Podés dejar de compartir en Ajustes cuando quieras.</p>
   <h2>Para qué los usamos</h2>
   <p>Solo para que la app funcione: mostrarte tu progreso, sincronizar tus dispositivos y armar la Arena. No vendemos ni cedemos tus datos a terceros.</p>
   <h2>Tus derechos</h2>
@@ -1064,6 +1074,14 @@ function sharedRuns() {
 }
 // Últimos partidos que se publican en la Arena (goles y minutos jugados).
 const sharedMatches = () => state.matches.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(m => ({ date: m.date, goals: m.goals, min: m.min }));
+// Últimos entrenamientos de gimnasio que se publican: la gloria se calcula acá (depende de tus récords anteriores).
+function sharedSess() {
+  const sg = sessionGlory();
+  return state.sessions.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.start || 0) - (a.start || 0)).slice(0, 10).map(s => {
+    const g = sg.get(s.id); if (!g) return null;
+    return { date: s.date, name: s.name, glory: Math.round(g.total * 10) / 10, sets: g.sets, dur: s.dur || 0, pr: g.pr, ex: s.entries.map(e => exName(e.exId)).slice(0, 12) };
+  }).filter(Boolean);
+}
 const sharedWalks = () => state.walks.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(w => ({ date: w.date, km: w.km, pace: w.pace }));
 function buildStats() {
   const t = today(), ws = weekStart(t), since = addDays(t, -30), x = xpInfo(), td = [...trainingDates()];
@@ -1076,13 +1094,15 @@ function buildStats() {
   const lifts = {};
   for (const e of allEx()) { const b = bestWeight(e.id); if (b > 0) lifts[e.name] = b; }
   return {
-    v: 5, rank: x.rank.name, tier: x.roman, xp: x.xp, prs: x.prs, streak: streakWeeks(),
+    v: 6, rank: x.rank.name, tier: x.roman, xp: x.xp, prs: x.prs, streak: streakWeeks(),
     sessions30: td.filter(d => d >= since).length,
     km30: Math.round(state.runs.filter(r => r.date >= since).reduce((q, r) => q + r.km, 0) * 10) / 10,
     goalsDone: state.goals.filter(g => goalProgress(g).pct >= 1).length,
     matches30: state.matches.filter(m => m.date >= since).length, goals30: state.matches.filter(m => m.date >= since).reduce((q, m) => q + m.goals, 0),
     walkKm30: Math.round(state.walks.filter(w => w.date >= since).reduce((q, w) => q + w.km, 0) * 10) / 10,
-    weeks, wkm, lifts, runs: sharedRuns(), matches: sharedMatches(), walks: sharedWalks()
+    walks30: state.walks.filter(w => w.date >= since).length,
+    tot: { sess: state.sessions.length, runs: state.runs.length, walks: state.walks.length, matches: state.matches.length },
+    weeks, wkm, lifts, sess: sharedSess(), runs: sharedRuns(), matches: sharedMatches(), walks: sharedWalks()
   };
 }
 async function pushProfile() {
@@ -1122,20 +1142,32 @@ async function afterArena() {
     renderArena();
   } catch (e) { dbg(e); const b = $('#arena'); if (b) b.innerHTML = arenaMsg('<b>No se pudo cargar la Arena</b>Revisá tu conexión y volvé a intentar.', '<br><button data-act="arena-refresh">Reintentar</button>'); }
 }
+const rTot = (rv, k, uno, varios) => { const n = rv.stats?.tot?.[k]; return n ? ` <span class="muted small rtot">· ${pl(n, uno, varios)} en total</span>` : ''; };
+function rsessHtml(rv) {
+  const ss = (Array.isArray(rv.stats?.sess) ? rv.stats.sess : []).map(cleanSess).filter(Boolean);
+  const h = `<h2>Entrenamientos de ${esc(rv.name)}${rTot(rv, 'sess', 'entrenamiento', 'entrenamientos')}</h2>`;
+  if (!ss.length) return `${h}<div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró entrenamientos de gimnasio.</div>`;
+  return `${h}<div class="card">${ss.map(x => `<div class="list-item" style="display:block"><div class="row between"><b>${esc(x.name)}</b>${gTag(x.glory)}</div>
+    <div class="muted small" style="margin-top:3px">${fmtD(x.date)} · ${pl(x.sets, 'serie', 'series')}${x.dur ? ' · ' + x.dur + ' min' : ''}${x.pr ? ` · ${pl(x.pr, 'récord', 'récords')}` : ''}</div>
+    ${x.ex.length ? `<div class="rex">${x.ex.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>`;
+}
 function rrunsHtml(rv) {
   const runs = (Array.isArray(rv.stats?.runs) ? rv.stats.runs : []).map(cleanRun).filter(Boolean);
-  if (!runs.length) return `<h2>Carreras de ${esc(rv.name)}</h2><div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró carreras.</div>`;
-  return `<h2>Carreras de ${esc(rv.name)}</h2><div class="card">${runs.map(r => `<div class="list-item" style="display:block"><div class="muted small" style="margin-bottom:6px">${fmtD(r.date)}</div>${run3(r)}</div>`).join('')}</div>`;
+  const h = `<h2>Carreras de ${esc(rv.name)}${rTot(rv, 'runs', 'carrera', 'carreras')}</h2>`;
+  if (!runs.length) return `${h}<div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró carreras.</div>`;
+  return `${h}<div class="card">${runs.map(r => `<div class="list-item" style="display:block"><div class="muted small" style="margin-bottom:6px">${fmtD(r.date)} · ${gTag(runGlory(r))}</div>${run3(r)}</div>`).join('')}</div>`;
 }
 function rwalksHtml(rv) {
   const ws = (Array.isArray(rv.stats?.walks) ? rv.stats.walks : []).map(cleanWalk).filter(Boolean);
-  if (!ws.length) return `<h2>Caminatas de ${esc(rv.name)}</h2><div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró caminatas.</div>`;
-  return `<h2>Caminatas de ${esc(rv.name)}</h2><div class="card">${ws.map(w => `<div class="list-item" style="display:block"><div class="muted small" style="margin-bottom:6px">${fmtD(w.date)}</div>${walk2(w)}</div>`).join('')}</div>`;
+  const h = `<h2>Caminatas de ${esc(rv.name)}${rTot(rv, 'walks', 'caminata', 'caminatas')}</h2>`;
+  if (!ws.length) return `${h}<div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró caminatas.</div>`;
+  return `${h}<div class="card">${ws.map(w => `<div class="list-item" style="display:block"><div class="muted small" style="margin-bottom:6px">${fmtD(w.date)} · ${gTag(walkGlory(w))}</div>${walk2(w)}</div>`).join('')}</div>`;
 }
 function rmatchesHtml(rv) {
   const ms = (Array.isArray(rv.stats?.matches) ? rv.stats.matches : []).map(cleanMatch).filter(Boolean);
-  if (!ms.length) return `<h2>Partidos de ${esc(rv.name)}</h2><div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró partidos.</div>`;
-  return `<h2>Partidos de ${esc(rv.name)}</h2><div class="card">${ms.map(m => `<div class="list-item"><div class="grow"><b>${m.goals} ${m.goals === 1 ? 'gol' : 'goles'}</b><div class="muted small">${fmtD(m.date)} · ${fmtMin(m.min)} jugados</div></div></div>`).join('')}</div>`;
+  const h = `<h2>Partidos de ${esc(rv.name)}${rTot(rv, 'matches', 'partido', 'partidos')}</h2>`;
+  if (!ms.length) return `${h}<div class="card empty" style="padding:18px">${esc(rv.name)} todavía no registró partidos.</div>`;
+  return `${h}<div class="card">${ms.map(m => `<div class="list-item"><div class="grow"><b>${m.goals} ${m.goals === 1 ? 'gol' : 'goles'}</b><div class="muted small">${fmtD(m.date)} · ${fmtMin(m.min)} jugados · ${gTag(matchGlory(m))}</div></div></div>`).join('')}</div>`;
 }
 function duelRow(label, a, b, fmt = v => fmtN(v, 0)) {
   const tot = a + b, pa = tot ? a / tot * 100 : 50, pb = tot ? b / tot * 100 : 50;
@@ -1153,7 +1185,7 @@ function renderArena() {
     <div class="grow"><b class="${r.me ? 'gold-t' : ''}">${esc(r.name)}</b><div class="muted small">${esc(r.tier)}</div></div><span class="tag ${r.me ? 'gold' : ''}">${r.xp} xp</span></div>`).join('')}</div>`;
   if (!rivals.length) { box.innerHTML = groupCard() + arenaMsg(state.profile?.grupo ? '<b>Tu grupo todavía está vacío</b>Tocá “Invitar” y mandale el código a quien quieras sumar.' : '<b>Todavía no hay rivales</b>Invitá a alguien a crear su cuenta y activar “Compartir mi progreso”. Va a aparecer acá.', '<br><button data-act="arena-refresh">Actualizar</button>') + rankCard; return; }
   const rv = rivals.find(r => r.user_id === ui.rivalId) || rivals[0], s = rv.stats || {};
-  const rows = [['Gloria', me.xp, N(s.xp)], ['Sesiones · 30 días', me.sessions30, N(s.sessions30)], ['Km · 30 días', me.km30, N(s.km30), v => fmtN(v)], ['Caminata · km 30 días', me.walkKm30, N(s.walkKm30), v => fmtN(v)], ['Partidos · 30 días', me.matches30, N(s.matches30)], ['Goles · 30 días', me.goals30, N(s.goals30)],
+  const rows = [['Gloria', me.xp, N(s.xp)], ['Sesiones · 30 días', me.sessions30, N(s.sessions30)], ['Km · 30 días', me.km30, N(s.km30), v => fmtN(v)], ['Caminata · km 30 días', me.walkKm30, N(s.walkKm30), v => fmtN(v)], ['Caminatas · 30 días', me.walks30, N(s.walks30)], ['Partidos · 30 días', me.matches30, N(s.matches30)], ['Goles · 30 días', me.goals30, N(s.goals30)],
     ['Récords', me.prs, N(s.prs)], ['Semanas seguidas', me.streak, N(s.streak)], ['Campañas cumplidas', me.goalsDone, N(s.goalsDone)]];
   const wa = rows.filter(r => r[1] > r[2]).length, wb = rows.filter(r => r[2] > r[1]).length;
   const lifts = Object.keys(me.lifts).filter(n => s.lifts && s.lifts[n]).sort((a, b) => (me.lifts[b] + s.lifts[b]) - (me.lifts[a] + s.lifts[a])).slice(0, 10);
@@ -1164,6 +1196,7 @@ function renderArena() {
   <div class="card">${rows.map(r => duelRow(...r)).join('')}</div>
   <div class="card"><h3>Días entrenados por semana</h3><p class="chart-note">Últimas 8 semanas, contando gimnasio, correr, caminata y fútbol.</p><div class="chart-box sm"><canvas id="ch1"></canvas></div></div>
   <div class="card"><h3>Kilómetros corridos por semana</h3><p class="chart-note">Últimas 8 semanas.</p><div class="chart-box sm"><canvas id="ch2"></canvas></div></div>
+  ${rsessHtml(rv)}
   ${rrunsHtml(rv)}
   ${rwalksHtml(rv)}
   ${rmatchesHtml(rv)}

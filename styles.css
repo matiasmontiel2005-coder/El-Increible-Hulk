@@ -574,3 +574,8 @@ button.btn-gold, .btn-gold, .btn-sm, .btn-ghost { border-radius: 999px; }
 .glory-box b { font-family: var(--disp); font-stretch: 62%; font-weight: 850; font-size: 30px; line-height: 1; color: var(--accent); flex: none; }
 .glory-box span { font-size: 13px; color: var(--g4); line-height: 1.4; }
 .victory p .gl { font-weight: 700; }
+
+/* Arena: entrenamientos del rival */
+.rex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rex span { font-size: 12px; color: var(--g4); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.rtot { font-family: var(--sans); font-weight: 500; letter-spacing: 0; text-transform: none; }
