@@ -643,7 +643,7 @@ V.rutina = () => {
   ${r.items.length ? r.items.map((it, i) => `
   <div class="card">
     <div class="row between"><h3>${esc(exName(it.exId))}</h3>
-      <div class="row"><button class="btn-sm icon-btn" data-act="rup" data-id="${it.id}" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <div class="row"><button class="btn-sm icon-btn ex-info" data-act="ex-info" data-id="${esc(it.exId)}" aria-label="Cómo se hace ${esc(exName(it.exId))}">?</button><button class="btn-sm icon-btn" data-act="rup" data-id="${it.id}" ${i === 0 ? 'disabled' : ''}>↑</button>
       <button class="btn-sm icon-btn" data-act="rdown" data-id="${it.id}" ${i === r.items.length - 1 ? 'disabled' : ''}>↓</button>
       <button class="btn-sm icon-btn btn-danger" data-act="rdel" data-id="${it.id}">✕</button></div></div>
     <div class="sets-head"><span>Serie</span><span>Reps</span><span>Peso (kg)</span></div>
@@ -711,7 +711,7 @@ function liveView() {
   ${a.entries.map((e, ei) => {
     const le = lastEntry(e.exId), min = !!mn[ei], dn = e.sets.filter(s => s.done).length;
     return `<div class="card ex-card ${min ? 'min' : ''} ${dn === e.sets.length ? 'all' : ''}" data-ei="${ei}">
-      <div class="row between ex-head"><button class="ex-toggle" data-act="live-toggle" data-e="${ei}" aria-expanded="${!min}"><h3>${esc(exName(e.exId))}</h3><span class="prog">${dn}/${e.sets.length}</span><i class="chev ${min ? '' : 'open'}" aria-hidden="true"></i></button><button class="btn-sm icon-btn btn-danger ex-del" data-act="live-exdel" data-e="${ei}" aria-label="Quitar ejercicio">✕</button></div>
+      <div class="row between ex-head"><button class="ex-toggle" data-act="live-toggle" data-e="${ei}" aria-expanded="${!min}"><h3>${esc(exName(e.exId))}</h3><span class="prog">${dn}/${e.sets.length}</span><i class="chev ${min ? '' : 'open'}" aria-hidden="true"></i></button><button class="btn-sm icon-btn ex-info" data-act="ex-info" data-id="${esc(e.exId)}" aria-label="Cómo se hace ${esc(exName(e.exId))}">?</button><button class="btn-sm icon-btn btn-danger ex-del" data-act="live-exdel" data-e="${ei}" aria-label="Quitar ejercicio">✕</button></div>
       <div class="ex-body"><div class="ex-in">
       <p class="hint">${le ? 'Última vez: ' + fmtD(le.date) : 'Primera vez con este ejercicio'}${e.rid ? ' · la meta sube sola cuando la superás' : ''}</p>
       <div class="set-head"><span>Serie</span><span>Anterior</span><span>Kg</span><span>Reps</span><span></span></div>
@@ -944,6 +944,24 @@ V.ajustes = () => `
   <p class="muted small center">Imperium Gladiador · v1</p>`;
 
 /* --- Privacidad y términos --- */
+/* --- Guía de ejercicio: músculos, cómo se hace y animación de la técnica --- */
+function exGuide(id) {
+  const ex = exById(id), name = ex ? ex.name : exName(id), group = ex?.group || 'Funcional', inf = window.Ejer?.info(name);
+  const chips = `<span class="tag gold">${esc(window.Ejer?.GROUP_NOTE?.[group] || group)}</span>`;
+  const body = inf ? `<div class="ej-anim" id="ejanim" role="group" aria-label="Animación de la técnica"></div>
+    <div class="ej-ctl"><button class="btn-sm" data-act="ej-play" id="ejplay">Pausar</button><button class="btn-sm btn-ghost" data-act="ej-pose" data-i="0">Posición inicial</button><button class="btn-sm btn-ghost" data-act="ej-pose" data-i="1">Posición final</button></div>
+    <div class="ej-mus"><div><span>Músculo principal</span><b>${esc(inf.m)}</b></div>${inf.a ? `<div><span>También trabajan</span><b>${esc(inf.a)}</b></div>` : ''}</div>
+    <h3 class="ej-h">Cómo se hace</h3><ol class="ej-steps">${inf.p.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    ${inf.c?.length ? `<h3 class="ej-h">Para cuidar</h3><ul class="ej-tips">${inf.c.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`
+    : `<p class="sub">Este es un ejercicio tuyo, así que todavía no tiene guía. Los ejercicios de la lista incluyen una animación de la técnica y los músculos que trabajan.</p>`;
+  openModal(`<div class="row between"><h2 style="margin:0">${esc(name)}</h2><button class="btn-ghost icon-btn" data-act="modal-close" aria-label="Cerrar">✕</button></div><div class="ej-tags">${chips}</div>${body}
+    <button class="btn-primary btn-block" style="margin-top:16px" data-act="modal-close">Entendido</button>`, 'ej');
+  if (inf) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ui.ej = Ejer.mount($('#ejanim'), inf.an, { paused: reduce });
+    if (reduce) { ui.ej?.show(0); const b = $('#ejplay'); if (b) b.textContent = 'Reproducir'; }
+  }
+}
 /* --- Comida: registro del día y meta diaria --- */
 const kgNow = () => latestBody('peso')?.value ?? null;
 function foodGoal() {
@@ -1365,7 +1383,7 @@ function pickExercise(cb) {
 function renderPickList() {
   const p = ui.pick, q = p.q.toLowerCase();
   const list = allEx().filter(e => (p.g === 'Todos' || e.group === p.g) && e.name.toLowerCase().includes(q));
-  $('#plist').innerHTML = list.length ? list.map(e => `<div class="list-item" data-act="pick" data-id="${esc(e.id)}" style="cursor:pointer"><div class="grow"><b>${esc(e.name)}</b></div><span class="tag">${e.group}</span></div>`).join('')
+  $('#plist').innerHTML = list.length ? list.map(e => `<div class="list-item" data-act="pick" data-id="${esc(e.id)}" style="cursor:pointer"><div class="grow"><b>${esc(e.name)}</b></div><button class="btn-sm icon-btn ex-info" data-act="ex-info" data-id="${esc(e.id)}" aria-label="Cómo se hace ${esc(e.name)}">?</button><span class="tag">${e.group}</span></div>`).join('')
     : `<p class="muted center">Sin resultados. Creá uno propio abajo.</p>`;
 }
 
@@ -1512,6 +1530,9 @@ const ACTIONS = {
   rdel: el => { const r = ensureDay(ui.routineDay); r.items = r.items.filter(i => i.id !== el.dataset.id); save(); render(true); },
   rup: el => moveItem(el.dataset.id, -1), rdown: el => moveItem(el.dataset.id, 1),
   rcopy: () => openModal(`<h2 style="margin-top:0">Copiar ${DAYS[ui.routineDay]} a…</h2><div class="chips" style="flex-wrap:wrap">${DAYS.map((n, i) => i === ui.routineDay ? '' : `<button class="chip" data-act="rcopy-to" data-day="${i}">${n}</button>`).join('')}</div><p class="muted small">Reemplaza el contenido del día elegido.</p>`),
+  'ex-info': el => exGuide(el.dataset.id),
+  'ej-play': el => { const a = ui.ej; if (!a) return; if (a.paused) { a.play(); el.textContent = 'Pausar'; } else { a.pause(); el.textContent = 'Reproducir'; } },
+  'ej-pose': el => { const a = ui.ej; if (!a) return; a.show(+el.dataset.i); const b = $('#ejplay'); if (b) b.textContent = 'Reproducir'; },
   'food-day': el => { const d = addDays(foodDate(), +el.dataset.n); if (d > today()) return; ui.foodDate = d === today() ? null : d; render(true); },
   'food-cat': el => { ui.foodCat = el.dataset.c || ''; renderFoodList(); },
   'food-search': () => { ui.foodQ = ''; ui.foodCat = ''; openModal(`${ph('Tabla de alimentos', 'Buscar')}<input data-in="foodq" placeholder="Ej: arroz, medialuna, banana" autocomplete="off" aria-label="Buscar alimento"><div class="chips" style="margin-top:10px"><button class="chip on" data-act="food-cat" data-c="">Todos</button><button class="chip" data-act="food-cat" data-c="pan">Panificados</button></div><div id="foodlist" class="food-list"></div><p class="muted small">Valores aproximados cada 100 g (base del USDA y etiquetas de productos comunes).</p><button class="btn-ghost btn-block" data-act="modal-close">Cerrar</button>`); renderFoodList(); },

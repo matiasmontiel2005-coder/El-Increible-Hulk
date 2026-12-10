@@ -4,6 +4,7 @@ App web instalable (PWA) de entrenamiento con estética de imperio romano: rutin
 
 ## Qué incluye
 - **Rutina**: días de la semana, catálogo de ejercicios por grupo muscular (+ ejercicios propios); cada serie tiene sus propias **repeticiones y peso** (por ejemplo 12 × 60 kg, 10 × 70 kg, 8 × 80 kg).
+- **Guía de ejercicios**: el botón “?” de cada ejercicio (en la rutina, en el entrenamiento en vivo y en el buscador) abre una ventana con el músculo principal y los secundarios, cómo se hace paso a paso, qué cuidar y una animación de la técnica con posición inicial y final. Los 54 ejercicios de la lista la incluyen; los que creás vos no.
 - **Entrenar**: registro en vivo serie a serie; cada serie muestra su **meta** y la **marca de la vez anterior**, y vos registrás lo que realmente hiciste. Si superás la meta de una serie (más peso, o el mismo peso con más repeticiones), la meta de tu rutina **sube sola**; nunca baja sola, así se conserva tu máximo. Temporizador de descanso y detección de récords (PR).
 - **Progreso**: peso máximo por sesión y repeticiones con ese peso en cada ejercicio, medidas corporales y constancia semanal (gimnasio, correr, caminata y fútbol).
 - **Correr**: cada carrera se registra a mano con tres datos: **kilómetros, duración y ritmo promedio por km**. Gráficos de km por semana y de ritmo. Es igual en Android y iPhone.
