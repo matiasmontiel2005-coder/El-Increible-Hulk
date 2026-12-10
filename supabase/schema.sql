@@ -138,3 +138,13 @@ create table if not exists public.push_throttle (
 );
 alter table public.push_throttle enable row level security;
 revoke all on public.push_throttle from anon, authenticated;
+
+-- ============ Tiempo real: la Arena se actualiza al instante cuando alguien marca una serie ============
+-- Agrega profiles a la publicación de Supabase Realtime (si el proyecto la tiene). Las reglas de acceso de la tabla
+-- se aplican también a los avisos, así que cada persona solo recibe cambios de perfiles que ya puede leer.
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'profiles') then
+    alter publication supabase_realtime add table public.profiles;
+  end if;
+end $$;
