@@ -1168,6 +1168,7 @@ async function afterArena() {
     ui.arenaSig = (data || []).map(r => r.user_id + r.updated_at).sort().join();
     renderArena();
     if (!ui.arenaPoll) ui.arenaPoll = setInterval(pollArena, ARENA_POLL);
+    arenaRealtimeOn();
   } catch (e) { dbg(e); const b = $('#arena'); if (b) b.innerHTML = arenaMsg('<b>No se pudo cargar la Arena</b>Revisá tu conexión y volvé a intentar.', '<br><button data-act="arena-refresh">Reintentar</button>'); }
 }
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -1184,8 +1185,11 @@ function liveHtml(rivals) {
 // Mientras la Arena está abierta, se vuelve a consultar cada 15 segundos (y el reloj del entreno en vivo avanza solo).
 const ARENA_POLL = 15000;
 async function pollArena() {
-  if (route() !== 'arena' || !sb || !user) { clearInterval(ui.arenaPoll); ui.arenaPoll = null; return; }
+  if (route() !== 'arena' || !sb || !user) { clearInterval(ui.arenaPoll); ui.arenaPoll = null; arenaRealtimeOff(); return; }
   if (document.hidden) return;
+  // Con tiempo real activo, la lectura de respaldo se hace cada 60 s en vez de cada 15 s.
+  if (ui.arenaRt && Date.now() - (ui.arenaLastRead || 0) < 60000) return;
+  ui.arenaLastRead = Date.now();
   try {
     const { data, error } = await sb.from('profiles').select('user_id,name,stats,updated_at').neq('user_id', user.id).eq('share', true); if (error) throw error;
     const sig = (data || []).map(r => r.user_id + r.updated_at).sort().join();
@@ -1195,6 +1199,22 @@ async function pollArena() {
       updated_at: typeof r?.updated_at === 'string' ? r.updated_at.slice(0, 40) : '', stats: cleanStats(r?.stats) })).filter(r => r.user_id);
     const y = scrollY; renderArena(); scrollTo(0, y);
   } catch (e) { dbg('poll', e); }
+}
+// Tiempo real: cuando cambia un perfil que la persona puede leer (p. ej. alguien marca una serie), se vuelve a leer la Arena.
+// Supabase aplica las mismas reglas de acceso a estos avisos, así que nunca llega más de lo que la Arena muestra.
+let arenaDebounce = null;
+function arenaRealtimeOn() {
+  if (ui.arenaChan || !sb || !user || typeof sb.channel !== 'function') return;
+  try {
+    ui.arenaChan = sb.channel('arena-live').on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+      clearTimeout(arenaDebounce); arenaDebounce = setTimeout(() => { ui.arenaSig = null; pollArena(); }, 300);
+    }).subscribe(st => { ui.arenaRt = st === 'SUBSCRIBED'; });
+  } catch (e) { dbg('tiempo real', e); ui.arenaChan = null; ui.arenaRt = false; }
+}
+function arenaRealtimeOff() {
+  if (!ui.arenaChan) return;
+  try { sb.removeChannel(ui.arenaChan); } catch (e) { dbg('tiempo real', e); }
+  ui.arenaChan = null; ui.arenaRt = false; clearTimeout(arenaDebounce);
 }
 setInterval(() => document.querySelectorAll('[data-since]').forEach(el => { el.textContent = since(+el.dataset.since); }), 30000);
 const rTot = (rv, k, uno, varios) => { const n = rv.stats?.tot?.[k]; return n ? ` <span class="muted small rtot">· ${pl(n, uno, varios)} en total</span>` : ''; };
@@ -1287,6 +1307,7 @@ function render(keepScroll = false) {
   const view = $('#view');
   if (authMode) { view.innerHTML = V.auth(); return; }
   const name = V[r] && !r.startsWith('prog_') ? r : 'foro';
+  if (name !== 'arena') arenaRealtimeOff(); // fuera de la Arena se deja de escuchar
   view.innerHTML = V[name]();
   window.scrollTo(0, keepScroll ? y : 0);
   const dir = tabIdx(name) >= tabIdx(ui.lastRoute) ? 1 : -1;
