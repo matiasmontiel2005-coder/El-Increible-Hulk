@@ -930,6 +930,10 @@ V.ajustes = () => `
   ${sb && user ? `<div class="card"><h3>Arena</h3><p class="muted small">Tu nombre y un resumen (gloria, sesiones, km, récords, cargas máximas, tus últimos 3 entrenamientos de gimnasio, carreras, caminatas y partidos, con la gloria de cada uno, y el entrenamiento que estés haciendo en ese momento) quedan visibles para otros gladiadores. Tu peso corporal, medidas, rutina y notas nunca se comparten.</p>
     <label>Nombre de gladiador</label><input data-in="pname" maxlength="24" value="${esc(profileName())}">
     <label class="switch"><input type="checkbox" data-in="pshare" ${state.profile?.share !== false ? 'checked' : ''}> Compartir mi progreso con otros</label></div>` : ''}
+  ${sb && user ? `<div class="card"><h3>Avisos</h3><p class="muted small">Recibí una notificación cuando alguien de tu grupo (o de la Arena abierta) empieza a entrenar en el gimnasio. Tocarla abre la Arena para seguirlo en vivo.</p>
+    <label class="switch"><input type="checkbox" data-in="ppush" ${pushOn() ? 'checked' : ''} ${pushSupported() && !(isIOS() && !isStandalone()) && Notification.permission !== 'denied' ? '' : 'disabled'}> Avisarme cuando un rival empiece a entrenar</label>
+    <p class="hint" style="margin:8px 0 0">${pushHint()}</p>
+    ${pushOn() ? '<button class="btn-sm" style="margin-top:10px" data-act="push-test">Probar aviso</button>' : ''}</div>` : ''}
   <div class="card"><h3>Descanso entre series</h3><label for="restsec">Segundos</label><input id="restsec" type="number" inputmode="numeric" min="10" max="600" step="5" data-in="rest" value="${state.settings.rest}"></div>
   <div class="card"><h3>Respaldo</h3><p class="muted small">Descargá todos tus datos o restaurá un respaldo. ${state.settings.lastBackup ? 'Último respaldo: ' + new Date(state.settings.lastBackup).toLocaleDateString('es-AR') + '.' : 'Todavía no descargaste ninguno.'}</p>
     <div class="row wrap"><button data-act="export">Descargar respaldo</button><button data-act="import">Restaurar respaldo</button></div>
@@ -1032,6 +1036,8 @@ V.legal = () => {
   <p>Primero en tu dispositivo. Si usás una cuenta, también en una base de datos de Supabase, donde cada fila está protegida para que solo vos puedas leerla y modificarla. Si usás la app sin cuenta, los datos no salen de tu dispositivo.</p>
   <h2>Qué ven otras personas</h2>
   <p>Si tenés activado “Compartir mi progreso”, quienes estén en tu mismo grupo (o en la Arena abierta, si no estás en un grupo) ven un resumen: tu nombre, rango y gloria, sesiones y kilómetros de los últimos 30 días, récords, constancia, campañas cumplidas, tu carga máxima por ejercicio, tus últimos 3 entrenamientos de gimnasio (nombre, fecha, series, gloria y nombres de los ejercicios) y tus últimas 3 carreras, caminatas y partidos, con la gloria de cada uno. Mientras entrenás en el gimnasio, también ven en vivo el entrenamiento en curso: su nombre, cuánto tiempo lleva, los ejercicios, las series hechas y la mejor serie de cada uno. <b>Nunca</b> se comparten tu email, tu peso corporal, tus medidas ni tu rutina. Podés dejar de compartir en Ajustes cuando quieras.</p>
+  <h2>Avisos</h2>
+  <p>Si activás los avisos, guardamos en tu cuenta los datos técnicos que da tu navegador para enviarte notificaciones (no incluyen tu nombre ni tu ubicación). Cuando alguien que comparte su progreso con vos empieza a entrenar, un servicio de notificaciones del navegador (el de Google, Apple o Mozilla, según tu dispositivo) te entrega el aviso. Para eso, quien empieza manda su nombre de gladiador y el nombre de su entrenamiento. Podés desactivarlos en Ajustes cuando quieras, y se borran al eliminar tu cuenta.</p>
   <h2>Para qué los usamos</h2>
   <p>Solo para que la app funcione: mostrarte tu progreso, sincronizar tus dispositivos y armar la Arena. No vendemos ni cedemos tus datos a terceros.</p>
   <h2>Tus derechos</h2>
@@ -1535,11 +1541,11 @@ const ACTIONS = {
   // entrenar
   'start-day': el => {
     if (state.active && !confirm('Ya tenés un entrenamiento en curso. ¿Reemplazarlo?')) return;
-    const d = +el.dataset.day; state.active = sessionFromDay(d); ui.min = null; save();
+    const d = +el.dataset.day; state.active = sessionFromDay(d); ui.min = null; save(); notifyStart();
     if (!state.active.entries.length) toast('Ese día no tiene ejercicios: agregalos sobre la marcha');
     location.hash = '#/entrenar'; render();
   },
-  'start-free': () => { state.active = { id: uid(), date: today(), start: Date.now(), name: 'Entrenamiento libre', entries: [] }; ui.min = null; save(); render(); },
+  'start-free': () => { state.active = { id: uid(), date: today(), start: Date.now(), name: 'Entrenamiento libre', entries: [] }; ui.min = null; save(); notifyStart(); render(); },
   'live-done': el => {
     const s = state.active.entries[+el.dataset.e].sets[+el.dataset.s];
     if (!s.done && (s.w == null || s.r == null)) return toast('Completá kg y reps antes de marcar la serie');
@@ -1669,10 +1675,12 @@ const ACTIONS = {
   wipe: async () => {
     if (!confirm('¿Borrar TODOS tus datos? No se puede deshacer.')) return;
     if (prompt('Escribí BORRAR para confirmar') !== 'BORRAR') return;
+    if (sb && user && pushOn()) await pushDisable();
     const owner = state.owner; state = emptyState(); state.owner = owner; save();
     toast('Datos borrados'); render();
   },
   'arena-rival': el => { ui.rivalId = el.dataset.id; renderArena(); },
+  'push-test': async () => { try { const { data, error } = await sb.functions.invoke('avisar', { body: { accion: 'probar' } }); if (error) throw error; toast(data?.sent ? 'Te mandamos un aviso de prueba' : 'No hay ningún dispositivo suscripto: desactivá y volvé a activar los avisos', 5000); } catch (e) { dbg('push', e); toast(pushFnError(e), 6000); } },
   'arena-refresh': (el, ev) => { ev?.preventDefault(); afterArena(); },
   'goto-settings': () => { location.hash = '#/ajustes'; },
   login: () => authSubmit(false), signup: () => authSubmit(true)
@@ -1735,6 +1743,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target, k = el.dataset?.in; if (!k && el.id !== 'impfile') return; // (el selector de archivo no usa data-in)
   if (k === 'pshare') { state.profile = { ...state.profile, share: el.checked }; save(); toast(el.checked ? 'Tu progreso es visible en la Arena' : 'Tu progreso ya no es visible'); }
+  else if (k === 'ppush') { el.disabled = true; (el.checked ? pushEnable() : pushDisable()).finally(() => render(true)); }
   else if (k === 'startday') { ui.startDay = +el.value; render(true); }
   else if (k === 'progex') { ui.exId = el.value; render(true); }
   else if (k === 'gmeasure') { const l = latestBody(el.value); const b = $('#g_b', $('#modal')); if (b) b.value = l ? l.value : ''; }
@@ -1763,11 +1772,54 @@ window.addEventListener('online', () => { if (sb && user) pushRemote(); });
 window.addEventListener('error', ev => { dbg('error', ev.message); });
 window.addEventListener('unhandledrejection', ev => { dbg('rechazo', ev.reason); ev.preventDefault(); });
 
+/* ---------- Avisos: notificación cuando alguien empieza a entrenar ---------- */
+const PUSH_LS = 'imperium.push';
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushOn = () => { try { return !!user && pushSupported() && localStorage.getItem(PUSH_LS) === user.id && Notification.permission === 'granted'; } catch { return false; } };
+const b64u = s => { const r = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+function pushHint() {
+  if (!pushSupported()) return isIOS() ? 'En iPhone los avisos funcionan con la app instalada: Compartir → Agregar a pantalla de inicio (iOS 16.4 o más nuevo).' : 'Este navegador no permite avisos.';
+  if (isIOS() && !isStandalone()) return 'En iPhone, primero instalá la app: Compartir → Agregar a pantalla de inicio. Después activá los avisos desde la app instalada.';
+  if (Notification.permission === 'denied') return 'Bloqueaste los avisos en el navegador. Para activarlos, permitilos en la configuración del sitio.';
+  return pushOn() ? 'Listo: te avisamos en este dispositivo.' : 'Se activa solo en este dispositivo.';
+}
+const pushFnError = e => e?.context?.status === 404 ? 'La función de avisos todavía no está instalada en Supabase (ver docs/AVISOS.md).' : 'No se pudo activar. Revisá tu conexión e intentá de nuevo.';
+async function pushEnable() {
+  if (!pushSupported() || (isIOS() && !isStandalone())) return toast(pushHint(), 6000);
+  try {
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') return toast('No diste permiso para los avisos');
+    const { data, error } = await sb.functions.invoke('avisar', { body: { accion: 'clave' } });
+    if (error || typeof data?.key !== 'string') throw error || new Error('clave');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.key) });
+    const j = sub.toJSON();
+    const { error: e2 } = await sb.from('push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'user_id,endpoint' });
+    if (e2) throw e2;
+    localStorage.setItem(PUSH_LS, user.id); toast('Avisos activados');
+  } catch (e) { dbg('push', e); toast(pushFnError(e), 6000); }
+}
+async function pushDisable() {
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (sub) { await sb.from('push_subs').delete().eq('user_id', user.id).eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  } catch (e) { dbg('push', e); }
+  try { localStorage.removeItem(PUSH_LS); } catch { /* sin almacenamiento */ }
+  toast('Avisos desactivados');
+}
+// Al empezar un entrenamiento se le avisa al resto (la función decide a quién y respeta el límite de un aviso cada 20 minutos).
+function notifyStart() {
+  if (!sb || !user || state.profile?.share === false || !state.active || state.active.edit) return;
+  try { Promise.resolve(sb.functions.invoke('avisar', { body: { accion: 'empezo', nombre: SAN.str(state.active.name, 40) } })).catch(() => { }); } catch { /* sin función de avisos: no pasa nada */ }
+}
+
 /* ---------- Arranque ---------- */
 async function boot() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => { });
+    navigator.serviceWorker.addEventListener('message', ev => { if (typeof ev.data?.go === 'string' && /^#\/[a-z]+$/.test(ev.data.go)) location.hash = ev.data.go; }); // tocar el aviso abre la Arena
     // Cuando hay una versión nueva, la app se recarga sola (salvo que estés cargando algo).
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || ui.reloading) return;

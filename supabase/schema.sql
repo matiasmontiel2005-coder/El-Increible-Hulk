@@ -99,3 +99,42 @@ drop table if exists public.incoming_runs;
 drop table if exists public.ingest_tokens;
 drop table if exists public.food_scans;
 
+
+-- ============ Avisos: notificaciones cuando alguien empieza a entrenar ============
+-- Un dispositivo suscripto por fila. Cada persona solo ve y maneja las suyas; la función "avisar" lee
+-- las de tu grupo con la clave de servicio.
+create table if not exists public.push_subs (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null check (length(endpoint) between 20 and 700 and endpoint like 'https://%'),
+  p256dh text not null check (length(p256dh) between 40 and 200),
+  auth text not null check (length(auth) between 10 and 60),
+  created_at timestamptz not null default now(),
+  primary key (user_id, endpoint)
+);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon;
+grant select, insert, update, delete on public.push_subs to authenticated;
+drop policy if exists "push_subs: ver las propias" on public.push_subs;
+drop policy if exists "push_subs: crear las propias" on public.push_subs;
+drop policy if exists "push_subs: editar las propias" on public.push_subs;
+drop policy if exists "push_subs: borrar las propias" on public.push_subs;
+create policy "push_subs: ver las propias" on public.push_subs for select to authenticated using (auth.uid() = user_id);
+create policy "push_subs: crear las propias" on public.push_subs for insert to authenticated with check (auth.uid() = user_id);
+create policy "push_subs: editar las propias" on public.push_subs for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "push_subs: borrar las propias" on public.push_subs for delete to authenticated using (auth.uid() = user_id);
+
+-- Claves VAPID (las crea la función la primera vez) y límite de avisos por persona. Sin políticas ni permisos:
+-- solo la función, con la clave de servicio, puede leerlas o escribirlas.
+create table if not exists public.push_keys (
+  id int primary key default 1 check (id = 1),
+  pub text not null,
+  priv text not null
+);
+alter table public.push_keys enable row level security;
+revoke all on public.push_keys from anon, authenticated;
+create table if not exists public.push_throttle (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  at timestamptz not null default now()
+);
+alter table public.push_throttle enable row level security;
+revoke all on public.push_throttle from anon, authenticated;

@@ -78,4 +78,15 @@ await as('authenticated', A);
 await expect('código con formato inválido rechazado', ()=>db.query(`update public.profiles set grupo='abc' where user_id='${A}'`), true, 'profiles_grupo');
 const gB = await db.query(`update public.profiles set grupo=null where user_id='${B}'`); chk(gB.affectedRows===0, 'A NO puede sacar a B de su grupo', gB.affectedRows);
 await as('anon'); await expect('anon NO puede consultar el grupo', ()=>db.query('select public.mi_grupo()'), true, 'permission denied');
+// 8) avisos: cada persona maneja solo sus suscripciones; claves y límite solo para la función
+const E1='https://fcm.googleapis.com/fcm/send/'+'x'.repeat(40), K='B'.repeat(87), AU='a'.repeat(22);
+await db.exec("reset role; delete from public.push_subs;"); await as('authenticated', A);
+await expect('A guarda su dispositivo', ()=>db.query(`insert into public.push_subs(user_id,endpoint,p256dh,auth) values ('${A}','${E1}','${K}','${AU}')`), false);
+await expect('A NO puede registrar un dispositivo a nombre de B', ()=>db.query(`insert into public.push_subs(user_id,endpoint,p256dh,auth) values ('${B}','${E1}','${K}','${AU}')`), true, 'row-level security');
+await expect('endpoint que no es https rechazado', ()=>db.query(`insert into public.push_subs(user_id,endpoint,p256dh,auth) values ('${A}','http://evil.example/aaaaaaaaaaaaaaaaaaaa','${K}','${AU}')`), true, 'push_subs');
+await as('authenticated', B); const rs = await db.query('select * from public.push_subs'); chk(rs.rows.length===0, 'B NO ve los dispositivos de A', rs.rows.length);
+const ds = await db.query(`delete from public.push_subs where user_id='${A}'`); chk(ds.affectedRows===0, 'B NO puede borrar los de A', ds.affectedRows);
+await expect('B NO puede leer las claves VAPID', ()=>db.query('select * from public.push_keys'), true, 'permission denied');
+await expect('B NO puede tocar el límite de avisos', ()=>db.query(`insert into public.push_throttle(user_id) values ('${B}')`), true, 'permission denied');
+await as('anon'); await expect('anon NO puede leer dispositivos', ()=>db.query('select * from public.push_subs'), true, 'permission denied');
 console.log(`\n${ok} pruebas correctas, ${fail} con problemas`); process.exit(fail?1:0);
