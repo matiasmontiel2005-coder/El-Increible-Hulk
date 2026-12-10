@@ -579,3 +579,18 @@ button.btn-gold, .btn-gold, .btn-sm, .btn-ghost { border-radius: 999px; }
 .rex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rex span { font-size: 12px; color: var(--g4); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
 .rtot { font-family: var(--sans); font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+/* Arena: entrenamiento de un rival en vivo */
+.live-h { display: flex; align-items: center; gap: 10px; }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgba(255,92,34,.7); animation: livepulse 1.6s ease-out infinite; }
+@keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(255,92,34,.6); } 100% { box-shadow: 0 0 0 12px rgba(255,92,34,0); } }
+.card.live { border-color: rgba(255,92,34,.5); background: linear-gradient(180deg, rgba(255,92,34,.08), var(--panel) 60%); }
+.live-t { font-family: var(--disp); font-stretch: 68%; font-weight: 800; font-size: 24px; text-transform: uppercase; margin-top: 4px; line-height: 1.05; }
+.live-clock { text-align: right; flex: none; }
+.live-clock b { display: block; font-family: var(--disp); font-stretch: 62%; font-weight: 850; font-size: 28px; color: var(--accent); line-height: 1; }
+.live-clock span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+.live-ex { margin-top: 12px; display: grid; gap: 2px; }
+.live-ex > div { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.live-ex > div.ok span:first-child { color: var(--g3); text-decoration: line-through; text-decoration-color: var(--g1); }
+.live-ex > div.cur span:first-child { color: var(--hi); font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
