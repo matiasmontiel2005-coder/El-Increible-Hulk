@@ -960,6 +960,8 @@ function exGuide(id) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     ui.ej = Ejer.mount($('#ejanim'), inf.an, { paused: reduce });
     if (reduce) { ui.ej?.show(0); const b = $('#ejplay'); if (b) b.textContent = 'Reproducir'; }
+    // versión 3D: se carga aparte; si no se puede, queda la figura 2D
+    if (ui.ej && window.Ejer3) window.Ejer3.attach($('#ejanim'), ui.ej, inf.an).catch(() => {});
   }
 }
 /* --- Comida: registro del día y meta diaria --- */

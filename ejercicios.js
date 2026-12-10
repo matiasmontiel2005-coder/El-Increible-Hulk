@@ -246,19 +246,29 @@
     return pat.k[0];
   }
   // Crea la animación dentro de "box". Devuelve controles para pausar, reanudar y ver una pose fija.
+  // ctrl.onPose(pose) avisa a la versión 3D (ejercicios3d.js) cada vez que cambia la pose; ctrl.onGone() cuando se cierra la guía.
   function mount(box, key, opts = {}) {
     const pat = PAT[key]; if (!pat) return null;
     const B = build(key); box.textContent = ''; box.appendChild(B.svg);
-    const steps = timeline(pat); let t0 = performance.now(), paused = !!opts.paused, off = 0, raf = 0, shown = 0;
-    const blobs = B.g.blobs; const frame = ms => { paint(B, poseAt(pat, steps, ms)); blobs.forEach(b => b.setAttribute('opacity', (.22 + .14 * Math.sin(ms / 260)).toFixed(2))); };
-    const tick = now => { if (!B.svg.isConnected) return; if (!paused) { shown = off + now - t0; frame(shown); } raf = requestAnimationFrame(tick); };
-    frame(0); raf = requestAnimationFrame(tick);
-    return {
-      pause() { if (paused) return; paused = true; off = shown; }, play() { if (!paused) return; paused = false; t0 = performance.now(); },
-      get paused() { return paused; },
-      show(i) { paused = true; paint(B, pat.k[i]); blobs.forEach(b => b.setAttribute('opacity', '.3')); },
-      stop() { cancelAnimationFrame(raf); }
+    const steps = timeline(pat); let t0 = performance.now(), paused = !!opts.paused, off = 0, raf = 0, shown = 0, fixed = null, gone = false;
+    const blobs = B.g.blobs;
+    const frame = ms => {
+      const pose = fixed || poseAt(pat, steps, ms); paint(B, pose); ctrl.lastPose = pose;
+      blobs.forEach(b => b.setAttribute('opacity', fixed ? '.3' : (.22 + .14 * Math.sin(ms / 260)).toFixed(2)));
+      if (ctrl.onPose) ctrl.onPose(pose);
     };
+    const tick = now => { if (!B.svg.isConnected) { endIt(); return; } if (!paused) { shown = off + now - t0; frame(shown); } raf = requestAnimationFrame(tick); };
+    const endIt = () => { if (gone) return; gone = true; cancelAnimationFrame(raf); if (ctrl.onGone) ctrl.onGone(); };
+    const ctrl = {
+      svg: B.svg, key, lastPose: null, onPose: null, onGone: null,
+      pause() { if (paused) return; paused = true; off = shown; },
+      play() { if (!paused) return; paused = false; fixed = null; t0 = performance.now(); },
+      get paused() { return paused; },
+      show(i) { paused = true; off = shown; fixed = pat.k[i]; frame(shown); },
+      stop() { endIt(); }
+    };
+    frame(0); raf = requestAnimationFrame(tick);
+    return ctrl;
   }
 
   /* ---------- Texto de cada ejercicio ---------- */

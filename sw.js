@@ -1,6 +1,6 @@
-const VERSION = 'imperium-v50';
-const CORE = ['./', 'index.html', 'guard.js', 'vendor/fonts/cinzel-latin-500-normal.woff2', 'vendor/fonts/cinzel-latin-700-normal.woff2', 'vendor/fonts/archivo-latin-wdth-normal.woff2', 'styles.css', 'app.js', 'motion.js', 'food.js', 'ejercicios.js', 'config.js', 'manifest.webmanifest',
-  'vendor/chart.umd.min.js', 'vendor/supabase.min.js', 'icons/favicon-48.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
+const VERSION = 'imperium-v51';
+const CORE = ['./', 'index.html', 'guard.js', 'vendor/fonts/cinzel-latin-500-normal.woff2', 'vendor/fonts/cinzel-latin-700-normal.woff2', 'vendor/fonts/archivo-latin-wdth-normal.woff2', 'styles.css', 'app.js', 'motion.js', 'food.js', 'ejercicios.js', 'ejercicios3d.js', 'config.js', 'manifest.webmanifest',
+  'vendor/chart.umd.min.js', 'vendor/supabase.min.js', 'vendor/three.module.min.js', 'icons/favicon-48.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'img/guerrero.webp', 'img/torso.webp', 'img/torso2.webp', 'img/augusto.webp', 'img/joven.webp'];
 
 self.addEventListener('install', e => {

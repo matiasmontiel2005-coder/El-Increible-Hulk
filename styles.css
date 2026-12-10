@@ -603,6 +603,10 @@ button.btn-gold, .btn-gold, .btn-sm, .btn-ghost { border-radius: 999px; }
 .ej-tags { margin: 10px 0 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .ej-anim { position: relative; border-radius: 18px; background: radial-gradient(120% 90% at 50% 0%, #262626, #161616 70%); border: 1px solid var(--line); padding: 8px 4px 0; overflow: hidden; }
 .ej-svg { display: block; width: 100%; max-height: 250px; height: auto; }
+/* Versión 3D: fondo claro de estudio, como la referencia; la figura va en gris y el músculo en naranja */
+.ej-anim.ej3 { background: radial-gradient(120% 95% at 50% 0%, #ffffff, #e2e3e7 85%); border-color: #d4d5da; }
+.ej3-wrap { line-height: 0; }
+.ej3-canvas { display: block; width: 100%; height: auto; }
 .ej-ctl { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
 .ej-mus { display: grid; gap: 10px; margin: 14px 0 4px; }
 .ej-mus div { border: 1px solid var(--line-soft); border-radius: 14px; padding: 11px 14px; background: var(--panel2); }

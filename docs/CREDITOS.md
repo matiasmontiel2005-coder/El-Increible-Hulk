@@ -21,3 +21,8 @@ del museo (o equivalentes CC0) y sumalas a esta tabla.
 
 Las fuentes tipográficas (Archivo y Cinzel) tienen licencia OFL; sus textos están
 en `vendor/fonts/`.
+
+## Librerías de terceros
+
+- **Three.js r160** (`vendor/three.module.min.js`): motor 3D de la animación de las guías de ejercicios.
+  Licencia MIT, © 2010-2023 Three.js Authors. El texto de la licencia está en el encabezado del archivo.
