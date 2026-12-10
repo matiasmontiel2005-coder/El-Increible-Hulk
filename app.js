@@ -584,7 +584,7 @@ V.foro = () => {
   <p class="eyebrow">${fecha}</p>
   ${ph(greet(), esc(profileName()))}
   <div class="week">${week}</div>
-  <section class="hoy ${hoy.rest ? 'rest' : ''}"><img class="hoy-img" src="img/${hoy.rest ? 'torso2' : 'torso'}.webp" alt="" width="720" height="720">
+  <section class="hoy ${hoy.rest ? 'descanso' : ''}"><img class="hoy-img" src="img/${hoy.rest ? 'torso2' : 'torso'}.webp" alt="" width="720" height="720">
     <div class="hoy-in"><span class="pill">${hoy.k}</span><h2 class="hoy-t">${esc(hoy.t)}</h2><p>${hoy.m}</p>${hoy.b}</div></section>
   ${homeFoodCard()}
   <h2>Tu rango</h2>

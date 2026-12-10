@@ -465,7 +465,7 @@ button.btn-gold, .btn-gold, .btn-sm, .btn-ghost { border-radius: 999px; }
 .hoy-in, .victory-in { position: relative; padding: 22px 20px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 74%; }
 .hoy-t { font-family: var(--disp); font-stretch: 62%; font-weight: 850; font-size: 46px; line-height: .92; letter-spacing: 0; text-transform: uppercase; color: var(--hi); margin: 4px 0 0; overflow-wrap: anywhere; }
 .hoy p, .victory p { margin: 0 0 6px; color: var(--g4); font-size: 14px; }
-.hoy.rest .hoy-t { font-size: 38px; }
+.hoy.descanso .hoy-t { font-size: 38px; }
 
 /* Rango con foto de fondo */
 .hero.photo { overflow: hidden; isolation: isolate; text-align: center; }
