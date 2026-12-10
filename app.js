@@ -944,23 +944,16 @@ V.ajustes = () => `
   <p class="muted small center">Imperium Gladiador · v1</p>`;
 
 /* --- Privacidad y términos --- */
-/* --- Guía de ejercicio: músculos, cómo se hace y animación de la técnica --- */
+/* --- Guía de ejercicio: músculos y cómo se hace --- */
 function exGuide(id) {
   const ex = exById(id), name = ex ? ex.name : exName(id), group = ex?.group || 'Funcional', inf = window.Ejer?.info(name);
   const chips = `<span class="tag gold">${esc(window.Ejer?.GROUP_NOTE?.[group] || group)}</span>`;
-  const body = inf ? `<div class="ej-anim" id="ejanim" role="group" aria-label="Animación de la técnica"></div>
-    <div class="ej-ctl"><button class="btn-sm" data-act="ej-play" id="ejplay">Pausar</button><button class="btn-sm btn-ghost" data-act="ej-pose" data-i="0">Posición inicial</button><button class="btn-sm btn-ghost" data-act="ej-pose" data-i="1">Posición final</button></div>
-    <div class="ej-mus"><div><span>Músculo principal</span><b>${esc(inf.m)}</b></div>${inf.a ? `<div><span>También trabajan</span><b>${esc(inf.a)}</b></div>` : ''}</div>
+  const body = inf ? `    <div class="ej-mus"><div><span>Músculo principal</span><b>${esc(inf.m)}</b></div>${inf.a ? `<div><span>También trabajan</span><b>${esc(inf.a)}</b></div>` : ''}</div>
     <h3 class="ej-h">Cómo se hace</h3><ol class="ej-steps">${inf.p.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     ${inf.c?.length ? `<h3 class="ej-h">Para cuidar</h3><ul class="ej-tips">${inf.c.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`
-    : `<p class="sub">Este es un ejercicio tuyo, así que todavía no tiene guía. Los ejercicios de la lista incluyen una animación de la técnica y los músculos que trabajan.</p>`;
+    : `<p class="sub">Este es un ejercicio tuyo, así que todavía no tiene guía. Los ejercicios de la lista incluyen los músculos que trabajan y cómo se hace.</p>`;
   openModal(`<div class="row between"><h2 style="margin:0">${esc(name)}</h2><button class="btn-ghost icon-btn" data-act="modal-close" aria-label="Cerrar">✕</button></div><div class="ej-tags">${chips}</div>${body}
     <button class="btn-primary btn-block" style="margin-top:16px" data-act="modal-close">Entendido</button>`, 'ej');
-  if (inf) {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    ui.ej = Ejer.mount($('#ejanim'), inf.an, { paused: reduce });
-    if (reduce) { ui.ej?.show(0); const b = $('#ejplay'); if (b) b.textContent = 'Reproducir'; }
-  }
 }
 /* --- Comida: registro del día y meta diaria --- */
 const kgNow = () => latestBody('peso')?.value ?? null;
@@ -1531,8 +1524,6 @@ const ACTIONS = {
   rup: el => moveItem(el.dataset.id, -1), rdown: el => moveItem(el.dataset.id, 1),
   rcopy: () => openModal(`<h2 style="margin-top:0">Copiar ${DAYS[ui.routineDay]} a…</h2><div class="chips" style="flex-wrap:wrap">${DAYS.map((n, i) => i === ui.routineDay ? '' : `<button class="chip" data-act="rcopy-to" data-day="${i}">${n}</button>`).join('')}</div><p class="muted small">Reemplaza el contenido del día elegido.</p>`),
   'ex-info': el => exGuide(el.dataset.id),
-  'ej-play': el => { const a = ui.ej; if (!a) return; if (a.paused) { a.play(); el.textContent = 'Pausar'; } else { a.pause(); el.textContent = 'Reproducir'; } },
-  'ej-pose': el => { const a = ui.ej; if (!a) return; a.show(+el.dataset.i); const b = $('#ejplay'); if (b) b.textContent = 'Reproducir'; },
   'food-day': el => { const d = addDays(foodDate(), +el.dataset.n); if (d > today()) return; ui.foodDate = d === today() ? null : d; render(true); },
   'food-cat': el => { ui.foodCat = el.dataset.c || ''; renderFoodList(); },
   'food-search': () => { ui.foodQ = ''; ui.foodCat = ''; openModal(`${ph('Tabla de alimentos', 'Buscar')}<input data-in="foodq" placeholder="Ej: arroz, medialuna, banana" autocomplete="off" aria-label="Buscar alimento"><div class="chips" style="margin-top:10px"><button class="chip on" data-act="food-cat" data-c="">Todos</button><button class="chip" data-act="food-cat" data-c="pan">Panificados</button></div><div id="foodlist" class="food-list"></div><p class="muted small">Valores aproximados cada 100 g (base del USDA y etiquetas de productos comunes).</p><button class="btn-ghost btn-block" data-act="modal-close">Cerrar</button>`); renderFoodList(); },
